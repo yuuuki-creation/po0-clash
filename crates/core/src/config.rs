@@ -603,7 +603,6 @@ fn tun(params: &Params) -> Mapping {
                     strings(options.tun_route_address.iter().map(String::as_str)),
                 );
             }
-            set("route-exclude-address", strings([PO0_CIDR]));
         }
         (_, _, RouteMode::SystemProxy) => set("enable", Value::Bool(false)),
     }
@@ -793,7 +792,7 @@ rules:
         assert_eq!(listeners[1]["name"], key("po0-direct"));
         assert_eq!(listeners[1]["proxy"], key("DIRECT"));
         assert_eq!(listeners[1]["users"][0]["password"], key("p"));
-        assert_eq!(config["tun"]["route-exclude-address"][0], key(PO0_CIDR));
+        assert!(config["tun"].get("route-exclude-address").is_none());
         assert_eq!(config["tun"]["device"], key("po0-clash"));
         assert_eq!(config["dns"]["enable"], Value::Bool(true));
     }
@@ -912,7 +911,7 @@ rules:
         assert_eq!(config["external-controller"], key("127.0.0.1:9090"));
         assert_eq!(config["tun"]["stack"], key("system"));
         assert_eq!(config["tun"]["route-address"][0], key("0.0.0.0/1"));
-        assert_eq!(config["tun"]["route-exclude-address"][0], key(PO0_CIDR));
+        assert!(config["tun"].get("route-exclude-address").is_none());
         assert_eq!(config["dns"]["enable"], Value::Bool(true));
         assert_eq!(config["dns"]["nameserver-policy"]["+.cn"], key("223.5.5.5"));
         let nameservers = config["dns"]["nameserver"].as_sequence().unwrap();
