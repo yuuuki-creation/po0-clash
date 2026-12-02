@@ -22,7 +22,7 @@ po0-clash 是一个**独立的应用**：应用 ID、安装标识、进程名、
 在 PowerShell 中粘贴整行命令。脚本会完整下载后再执行，校验安装包 SHA-256，并请求管理员权限安装。
 
 ```powershell
-$p = Join-Path $env:TEMP "po0-clash-$(New-Guid).ps1"; try { Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri https://github.com/yuuuki-creation/po0-clash/releases/download/native-v8.5.0/install.ps1 -OutFile $p; powershell.exe -NoProfile -ExecutionPolicy Bypass -File $p -Version 8.5.0; if ($LASTEXITCODE) { throw "Installer exited with code $LASTEXITCODE." } } catch { throw } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+$p = Join-Path $env:TEMP "po0-clash-$(New-Guid).ps1"; try { Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri https://github.com/yuuuki-creation/po0-clash/releases/download/native-v8.6.0/install.ps1 -OutFile $p; powershell.exe -NoProfile -ExecutionPolicy Bypass -File $p -Version 8.6.0; if ($LASTEXITCODE) { throw "Installer exited with code $LASTEXITCODE." } } catch { throw } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
 ```
 
 也可直接下载并双击 `po0-clash-<版本>-windows-x64-setup.exe`。要安装其他版本，下载 `install.ps1` 后，用 PowerShell 的 `-File` 执行脚本并通过 `-Version` 指定版本。
@@ -32,13 +32,13 @@ $p = Join-Path $env:TEMP "po0-clash-$(New-Guid).ps1"; try { Invoke-WebRequest -U
 在「终端」中粘贴整行命令。脚本会完整下载后再执行，核对安装包的 SHA-256、应用 ID、架构和签名，然后安装到「应用程序」并启动。
 
 ```bash
-(p=$(/usr/bin/mktemp) && trap '/bin/rm -f "$p"' EXIT && /usr/bin/curl -q -fsSL --retry 3 -o "$p" https://github.com/yuuuki-creation/po0-clash/releases/download/native-v8.5.0/install.sh && /bin/bash "$p" 8.5.0)
+(p=$(/usr/bin/mktemp) && trap '/bin/rm -f "$p"' EXIT && /usr/bin/curl -q -fsSL --retry 3 -o "$p" https://github.com/yuuuki-creation/po0-clash/releases/download/native-v8.6.0/install.sh && /bin/bash "$p" 8.6.0)
 ```
 
-上述命令安装8.5.0 稳定原生版。要指定版本或使用本地 ZIP，先下载 `install.sh`，再用 Bash 执行脚本并传入版本号或 ZIP 路径。
+上述命令安装8.6.0 稳定原生版。要指定版本或使用本地 ZIP，先下载 `install.sh`，再用 Bash 执行脚本并传入版本号或 ZIP 路径。
 
 ```bash
-/bin/bash "$HOME/Downloads/install.sh" 8.5.0
+/bin/bash "$HOME/Downloads/install.sh" 8.6.0
 ```
 
 ```bash
