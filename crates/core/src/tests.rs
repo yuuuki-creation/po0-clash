@@ -642,6 +642,7 @@ fn an_unconfirmed_stop_keeps_the_session_and_recovery_record() {
         Platform::MacOs,
         &core.paths.run,
         core.paths.home.clone(),
+        RouteMode::SystemProxy,
         None,
         unused_port(),
     )
@@ -690,6 +691,7 @@ fn mixed_proxy_port_normalizes_zero_and_occupied_ports_fail() {
         Platform::MacOs,
         &dir.join("run"),
         dir.join("engine"),
+        RouteMode::SystemProxy,
         None,
         port,
     );

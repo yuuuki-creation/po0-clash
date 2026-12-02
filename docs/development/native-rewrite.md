@@ -56,8 +56,8 @@ UniFFI 和 Tauri 命令只做转换：
 
 - 应用 ID `io.github.yuuukicreation.po0clash`、已提交的 Android 签名密钥和递增的 versionCode 都保留，老用户可以覆盖升级。
 - 首次启动时从 Flutter 版的数据目录导入订阅、本地配置（含手动节点）和加白 token，其它设置不迁移。drift 数据库就是 SQLite，内核可以直接读。
-- 加白请求走物理出口的三层保证（ADR 0001、0012）：直连规则与 `route-exclude-address`、Android VPN 路由拆分、内核运行时走
-  `po0-direct` 入口。
+- 内核运行时，加白请求通过 `po0-direct` 走物理出口（ADR 0012）。po0 的直连规则、macOS 的路由排除和 Android 的 VPN 路由拆分支持普通套接字回退（ADR 0001）。
+  Windows TUN 保留完整的默认路由，`po0-direct` 不可用时等待下一轮重试。
 - 匿名：提交与发布都用 yuuuki-creation，不申请实名开发者账号。
 
 进度记录在 [native-progress.md](native-progress.md)。

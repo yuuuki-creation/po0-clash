@@ -17,6 +17,7 @@ use crate::model::{
 use crate::settings::{EntryRecord, WhitelistSettings};
 use crate::util;
 use client::Client;
+pub(crate) use route::RequestRoute;
 use transport::Transport;
 
 const PO0_PREFIX: &str = "pgnfw_";
@@ -118,7 +119,7 @@ pub fn next_delay(failures: u32, interval: Duration) -> Duration {
     backoff.min(interval.max(MAX_BACKOFF))
 }
 
-type RouteFn = Box<dyn Fn() -> String + Send + Sync>;
+type RouteFn = Box<dyn Fn() -> RequestRoute + Send + Sync>;
 type NotifyFn = Box<dyn Fn() + Send + Sync>;
 
 struct Shared {
@@ -134,7 +135,7 @@ struct Shared {
 }
 
 impl Shared {
-    fn with_route<T>(&self, request: impl FnOnce(String) -> T) -> T {
+    fn with_route<T>(&self, request: impl FnOnce(RequestRoute) -> T) -> T {
         let _requests = self.requests.read().unwrap_or_else(PoisonError::into_inner);
         request((self.route)())
     }
@@ -490,7 +491,7 @@ mod tests {
             dir.join("whitelist.json"),
             Box::new(move || {
                 counted.fetch_add(1, Ordering::SeqCst);
-                "DIRECT".into()
+                RequestRoute::Direct
             }),
             Box::new(|| {}),
         );
@@ -514,7 +515,7 @@ mod tests {
             stopped: AtomicBool::new(false),
             transport: Transport::default(),
             requests: RwLock::new(()),
-            route: Box::new(|| "DIRECT".to_owned()),
+            route: Box::new(|| RequestRoute::Direct),
             notify: Box::new(|| {}),
         };
         let (captured, capture) = std::sync::mpsc::channel();
@@ -529,7 +530,7 @@ mod tests {
                     assert_eq!(*lock(current), "DIRECT");
                 });
             });
-            assert_eq!(capture.recv().unwrap(), "DIRECT");
+            assert!(matches!(capture.recv().unwrap(), RequestRoute::Direct));
             scope.spawn(|| {
                 let _requests = shared.requests.write().unwrap();
                 *lock(current) = "po0-direct".into();
@@ -547,7 +548,7 @@ mod tests {
 
     #[test]
     fn requests_take_the_route_after_a_transition_finishes() {
-        let route = Arc::new(Mutex::new("DIRECT".to_owned()));
+        let route = Arc::new(Mutex::new(RequestRoute::Direct));
         let source = route.clone();
         let dir = std::env::temp_dir().join(format!("po0-wl-{}", util::random_id()));
         let whitelist = Whitelist::start(
@@ -565,10 +566,16 @@ mod tests {
                     .with_route(|route| sent.send(route).unwrap())
             });
             assert!(received.recv_timeout(Duration::from_millis(50)).is_err());
-            *lock(&route) = "po0-direct".into();
+            *lock(&route) = RequestRoute::Listener {
+                proxy: "po0-direct".into(),
+                allow_po0_fallback: false,
+            };
             drop(paused);
             assert_eq!(
-                received.recv_timeout(Duration::from_secs(2)).unwrap(),
+                received
+                    .recv_timeout(Duration::from_secs(2))
+                    .unwrap()
+                    .for_url(""),
                 "po0-direct"
             );
         });

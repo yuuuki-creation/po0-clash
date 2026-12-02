@@ -45,7 +45,7 @@ use engine::{Engine, Runtime, Session, sysdns, sysproxy};
 use logfile::LogFile;
 use profiles::Content;
 use settings::{EntryRecord, ProfileRecord, Settings, Store};
-use whitelist::Whitelist;
+use whitelist::{RequestRoute, Whitelist};
 
 const LINKS_PROFILE_NAME: &str = "Share links";
 const DEFAULT_UPDATE_HOURS: u32 = 24;
@@ -185,13 +185,16 @@ impl Core {
                     whitelist_settings,
                     data_dir.join("whitelist-results.json"),
                     Box::new(move || {
-                        route_core
-                            .upgrade()
-                            .and_then(|core| core.engine.session())
-                            .map_or_else(
-                                || "DIRECT".to_owned(),
-                                |session| session.runtime.direct.route(),
-                            )
+                        let Some(session) =
+                            route_core.upgrade().and_then(|core| core.engine.session())
+                        else {
+                            return RequestRoute::Direct;
+                        };
+                        RequestRoute::listener(
+                            session.runtime.direct.route(),
+                            options.platform,
+                            session.runtime.route_mode,
+                        )
                     }),
                     Box::new(move || {
                         if let Some(core) = notify_core.upgrade() {
@@ -386,6 +389,7 @@ impl Core {
             self.platform,
             &self.paths.run,
             home,
+            settings.route_mode,
             tun_fd,
             settings.options.mixed_port,
         )?;
@@ -647,7 +651,7 @@ impl Core {
                 profile_id: &profile.id,
                 platform: self.platform,
                 mode: settings.mode,
-                route_mode: settings.route_mode,
+                route_mode: runtime.route_mode,
                 tun_fd: runtime.tun_fd,
                 mixed_port: runtime.mixed_port,
                 controller: runtime.controller.endpoint.config_entry(),

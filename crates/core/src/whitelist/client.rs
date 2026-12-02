@@ -4,8 +4,8 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 
 use super::Secret;
+use super::route::RequestRoute;
 use super::transport::{Method, Response, SendError, Transport};
-use crate::config::PO0_HOST;
 use crate::model::{WhitelistKind, WhitelistOutcome, WhitelistResult};
 use crate::util::{self, encode_component, snippet};
 
@@ -19,7 +19,7 @@ const DEADLINE_SLACK: Duration = Duration::from_secs(1);
 
 pub struct Client<'a> {
     pub transport: &'a Transport,
-    pub route: String,
+    pub route: RequestRoute,
 }
 
 pub struct Polled {
@@ -70,7 +70,7 @@ impl Client<'_> {
         attempts: u32,
         timeout: Duration,
     ) -> WhitelistResult {
-        let route = route_for(url, &self.route);
+        let route = self.route.for_url(url);
         let mut last_error = String::new();
         for attempt in 1..=attempts {
             if attempt > 1 {
@@ -108,19 +108,6 @@ fn query_url(secret: &Secret) -> String {
 
 fn po0_url(token: &str) -> String {
     format!("{PO0_API}/{}", encode_component(token))
-}
-
-/// po0's address is also kept out of TUN (ADR 0001), so only it may fall back to a plain socket.
-fn route_for(url: &str, route: &str) -> String {
-    let host = url
-        .split_once("://")
-        .map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(""))
-        .unwrap_or("");
-    if route == "DIRECT" || host != PO0_HOST {
-        route.to_owned()
-    } else {
-        format!("{route}; DIRECT")
-    }
 }
 
 /// The API occasionally answers a bare 400 "Error" or a 5xx that succeeds a few seconds later;
@@ -363,16 +350,33 @@ mod tests {
 
     #[test]
     fn only_po0_falls_back_to_a_plain_socket() {
-        let route = "PROXY u:p@127.0.0.1:1";
+        use crate::model::{Platform, RouteMode};
+
+        let proxy = "PROXY u:p@127.0.0.1:1";
+        let route = RequestRoute::listener(proxy.into(), Platform::MacOs, RouteMode::Tun);
         assert_eq!(
-            route_for(&po0_url("pgnfw_x"), route),
-            format!("{route}; DIRECT")
+            route.for_url(&po0_url("pgnfw_x")),
+            format!("{proxy}; DIRECT")
         );
-        assert_eq!(route_for(&ggy().value, route), route);
-        assert_eq!(route_for(&po0_url("pgnfw_x"), "DIRECT"), "DIRECT");
+        assert_eq!(route.for_url(&ggy().value), proxy);
+        assert_eq!(RequestRoute::Direct.for_url(&po0_url("pgnfw_x")), "DIRECT");
         assert_eq!(
             po0_url("pgnfw_a/b"),
             "https://124.221.69.228/api/firewall/pgnfw_a%2Fb"
         );
+    }
+
+    #[test]
+    fn windows_tun_uses_only_the_direct_listener_for_po0() {
+        use crate::model::{Platform, RouteMode};
+
+        let proxy = "PROXY u:p@127.0.0.1:1";
+        let url = po0_url("pgnfw_x");
+        let tun = RequestRoute::listener(proxy.into(), Platform::Windows, RouteMode::Tun);
+        assert_eq!(tun.for_url(&url), proxy);
+
+        let system_proxy =
+            RequestRoute::listener(proxy.into(), Platform::Windows, RouteMode::SystemProxy);
+        assert_eq!(system_proxy.for_url(&url), format!("{proxy}; DIRECT"));
     }
 }

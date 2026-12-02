@@ -24,7 +24,7 @@ pub use monitor::Monitor;
 use crate::config::DirectListener;
 use crate::error::{CoreError, Result};
 use crate::logfile::LogFile;
-use crate::model::{EngineState, Platform};
+use crate::model::{EngineState, Platform, RouteMode};
 use crate::options::DEFAULT_MIXED_PORT;
 use crate::util::{self, random_id, random_secret};
 
@@ -41,6 +41,7 @@ pub struct Runtime {
     pub controller: Controller,
     pub direct: DirectListener,
     pub mixed_port: u16,
+    pub route_mode: RouteMode,
     pub tun_fd: Option<i32>,
 }
 
@@ -77,6 +78,7 @@ impl Runtime {
         platform: Platform,
         run_dir: &Path,
         home: PathBuf,
+        route_mode: RouteMode,
         tun_fd: Option<i32>,
         preferred_port: u16,
     ) -> io::Result<Self> {
@@ -104,6 +106,7 @@ impl Runtime {
                 password: random_secret(24),
             },
             mixed_port,
+            route_mode,
             tun_fd,
         })
     }

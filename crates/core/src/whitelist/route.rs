@@ -1,3 +1,45 @@
+use std::borrow::Cow;
+
+use crate::config::PO0_HOST;
+use crate::model::{Platform, RouteMode};
+
+#[derive(Clone)]
+pub(crate) enum RequestRoute {
+    Direct,
+    Listener {
+        proxy: String,
+        allow_po0_fallback: bool,
+    },
+}
+
+impl RequestRoute {
+    pub(crate) fn listener(proxy: String, platform: Platform, mode: RouteMode) -> Self {
+        Self::Listener {
+            proxy,
+            // Windows TUN captures plain sockets to po0. In global mode they can use a node.
+            allow_po0_fallback: (platform, mode) != (Platform::Windows, RouteMode::Tun),
+        }
+    }
+
+    pub(super) fn for_url(&self, url: &str) -> Cow<'_, str> {
+        let Self::Listener {
+            proxy,
+            allow_po0_fallback,
+        } = self
+        else {
+            return Cow::Borrowed("DIRECT");
+        };
+        let host = url
+            .split_once("://")
+            .map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(""));
+        if *allow_po0_fallback && host == Some(PO0_HOST) {
+            Cow::Owned(format!("{proxy}; DIRECT"))
+        } else {
+            Cow::Borrowed(proxy)
+        }
+    }
+}
+
 /// One entry of a Dart `findProxy` result such as `PROXY user:pass@127.0.0.1:7890; DIRECT`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hop {

@@ -151,6 +151,10 @@ await invoke('set_route_mode', { routeMode: 'tun' });
 await waitFor('running');
 check(!proxyEnabled(), 'system proxy cleared in tun mode');
 check(await eventually(() => /po0-clash/.test(powershell('(Get-NetAdapter).Name -join " "'))), 'tun adapter po0-clash is up');
+check(
+  await eventually(() => Number(powershell("@(Get-NetRoute -InterfaceAlias 'po0-clash' -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue).Count")) > 0),
+  'tun adapter owns an IPv4 default route',
+);
 if (probes[1]) check(fetchDirectly(probes[1]) === '200', `fetched ${probes[1]} through tun`);
 if (link) console.log('exit ip', JSON.stringify(await invoke('exit_ip')));
 
