@@ -442,8 +442,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         null
     }
 
-    fun updateWhitelist(id: String, name: String, slot: Int?, intervalSecs: Int) = launch(BUSY_WHITELIST) {
-        core.updateWhitelistEntry(id, name.trim(), slot?.toUByte(), intervalSecs.toUInt())
+    fun updateWhitelist(id: String, name: String, text: String?, slot: Int?, intervalSecs: Int) = launch(BUSY_WHITELIST) {
+        core.updateWhitelistEntry(id, name.trim(), text?.trim()?.ifEmpty { null }, slot?.toUByte(), intervalSecs.toUInt())
         refresh(Change.WHITELIST)
         null
     }

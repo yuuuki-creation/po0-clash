@@ -94,15 +94,15 @@ function LinksDialog({ onClose }: { onClose: () => void }) {
   return (
     <BaseDialog
       open
-      title={t('profiles.import')}
-      okBtn={t('profiles.importButton')}
+      title={t('profiles.importNode')}
+      okBtn={t('profiles.importNode')}
       okDisabled={!links.trim()}
       loading={!!busy.import}
       contentSx={{ width: 520 }}
       onOk={importLinks}
       onCancel={onClose}
     >
-      <CodeEditor autoFocus rows={8} label={t('profiles.import')} placeholder={'vless://…\nss://…\ntrojan://…\nhysteria2://…'} value={links} onChange={setLinks} />
+      <CodeEditor autoFocus rows={8} label={t('profiles.importNode')} placeholder={'vless://…\nss://…\ntrojan://…\nhysteria2://…'} value={links} onChange={setLinks} />
     </BaseDialog>
   );
 }
@@ -262,7 +262,10 @@ export default function Profiles() {
           }}
         />
         <Button disabled={!url.trim()} loading={!!busy.add} variant="contained" size="small" sx={{ borderRadius: '6px', flex: 'none' }} onClick={add}>
-          {t('profiles.importButton')}
+          {t('profiles.add')}
+        </Button>
+        <Button variant="outlined" size="small" sx={{ borderRadius: '6px', flex: 'none' }} onClick={() => setDialog({ kind: 'links' })}>
+          {t('profiles.importNode')}
         </Button>
         <Button variant="contained" size="small" sx={{ borderRadius: '6px', flex: 'none' }} onClick={(event) => setNewAnchor(event.currentTarget)}>
           {t('profiles.new')}
@@ -319,15 +322,6 @@ export default function Profiles() {
       <DialogPresence>{globalDialog === 'scripts' && <ScriptsDialog onClose={() => setGlobalDialog(null)} />}</DialogPresence>
 
       <Menu open={!!newAnchor} anchorEl={newAnchor} onClose={() => setNewAnchor(null)} slotProps={{ list: { sx: { py: 0.5 } } }}>
-        <MenuItem
-          dense
-          onClick={() => {
-            setNewAnchor(null);
-            setDialog({ kind: 'links' });
-          }}
-        >
-          {t('profiles.importEllipsis')}
-        </MenuItem>
         <MenuItem
           dense
           disabled={!!busy.importFile}

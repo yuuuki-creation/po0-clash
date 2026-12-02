@@ -59,7 +59,7 @@ impl Client<'_> {
             WhitelistKind::Ggy => self.call(
                 secret,
                 Method::Get,
-                &secret.value,
+                &secret.request_url(),
                 ATTEMPTS,
                 REQUEST_TIMEOUT,
             ),
@@ -104,10 +104,7 @@ impl Client<'_> {
 }
 
 fn query_url(secret: &Secret) -> String {
-    match secret.kind {
-        WhitelistKind::Po0 => po0_url(&secret.value),
-        WhitelistKind::Ggy => secret.value.clone(),
-    }
+    secret.request_url()
 }
 
 fn po0_url(token: &str) -> String {
@@ -429,7 +426,7 @@ mod tests {
             route.for_url(&po0_url("pgnfw_x")),
             format!("{proxy}; DIRECT")
         );
-        assert_eq!(route.for_url(&ggy().value), proxy);
+        assert_eq!(route.for_url(&ggy().request_url()), proxy);
         assert_eq!(RequestRoute::Direct.for_url(&po0_url("pgnfw_x")), "DIRECT");
         assert_eq!(
             po0_url("pgnfw_a/b"),

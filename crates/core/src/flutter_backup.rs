@@ -155,6 +155,7 @@ fn whitelist_of(enabled: bool, tokens: &[(String, String)]) -> WhitelistSettings
                     util::random_id(),
                     name.clone(),
                     secret.value,
+                    secret.kind,
                 ));
             }
         }

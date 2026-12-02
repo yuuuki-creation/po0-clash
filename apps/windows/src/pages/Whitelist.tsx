@@ -154,7 +154,8 @@ export default function Whitelist() {
 
   const applied = entries.filter((entry) => entry.result?.outcome === 'applied').length;
   const editing = form?.entry ?? null;
-  const showSchedule = !editing || editing.kind === 'po0';
+  const pasteLooksPo0 = /pgnfw_|\/api\/firewall\//i.test(text);
+  const showSchedule = editing ? editing.kind === 'po0' : !text.trim() || pasteLooksPo0;
   const chosenSlot = slotOf(slot);
   const seconds = secondsOf(amount, unit);
   const formKey = editing ? 'wl:edit' : 'wl:add';
@@ -170,6 +171,7 @@ export default function Whitelist() {
 
   function openEdit(entry: any) {
     const split = splitInterval(entry.intervalSecs ?? 5);
+    setText('');
     setName(entry.name ?? '');
     setSlot(entry.slot == null ? '' : String(entry.slot));
     setAmount(split.amount);
@@ -184,7 +186,7 @@ export default function Whitelist() {
         text,
         name,
         slot: chosenSlot,
-        intervalSecs: seconds,
+        intervalSecs: seconds ?? 5,
       });
       if (count === undefined) return;
       setForm(null);
@@ -194,8 +196,9 @@ export default function Whitelist() {
     const saved = await act(formKey, 'update_whitelist_entry', {
       id: editing.id,
       name,
-      slot: editing.kind === 'po0' ? chosenSlot : null,
-      intervalSecs: editing.kind === 'po0' ? seconds : 5,
+      text: text.trim() || null,
+      slot: showSchedule ? chosenSlot : null,
+      intervalSecs: showSchedule ? seconds : 5,
     });
     if (saved === undefined) return;
     setForm(null);
@@ -262,26 +265,25 @@ export default function Whitelist() {
         onOk={save}
         onCancel={() => setForm(null)}
       >
-        {editing ? (
+        {editing && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             {editing.kind} · {editing.label}
           </Typography>
-        ) : (
-          <TextField
-            fullWidth
-            multiline
-            autoFocus
-            size="small"
-            rows={4}
-            margin="dense"
-            spellCheck={false}
-            autoComplete="off"
-            value={text}
-            placeholder={t('whitelist.textPlaceholder')}
-            slotProps={{ htmlInput: { 'aria-label': t('whitelist.addTitle') } }}
-            onChange={(event) => setText(event.target.value)}
-          />
         )}
+        <TextField
+          fullWidth
+          multiline
+          autoFocus
+          size="small"
+          rows={editing ? 2 : 4}
+          margin="dense"
+          spellCheck={false}
+          autoComplete="off"
+          value={text}
+          placeholder={editing ? t('whitelist.secretPlaceholder') : t('whitelist.textPlaceholder')}
+          slotProps={{ htmlInput: { 'aria-label': editing ? t('whitelist.secret') : t('whitelist.addTitle') } }}
+          onChange={(event) => setText(event.target.value)}
+        />
         <TextField
           fullWidth
           size="small"

@@ -26,6 +26,7 @@
     <string name="add_subscription">添加订阅</string>
     <string name="subscription_url">订阅链接</string>
     <string name="import_links">导入分享链接</string>
+    <string name="import_node">导入节点</string>
     <string name="share_links">分享链接，每行一个</string>
     <string name="links_profile">导入的节点</string>
     <plurals name="imported_links">
@@ -45,7 +46,8 @@
     <string name="whitelist_enabled">自动加白</string>
     <string name="whitelist_add">添加加白条目</string>
     <string name="whitelist_name">名称</string>
-    <string name="whitelist_text">po0 token 或 ggy 链接，每行一个</string>
+    <string name="whitelist_text">po0 / ggy 密钥或完整链接，每行一个；商家自动识别</string>
+    <string name="whitelist_secret">留空保留密钥，或粘贴新的密钥或链接</string>
     <string name="whitelist_now">立即执行</string>
     <string name="whitelist_pending">尚未执行</string>
     <string name="whitelist_slot">固定槽位</string>

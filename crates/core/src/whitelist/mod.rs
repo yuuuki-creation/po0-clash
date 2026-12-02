@@ -21,13 +21,15 @@ pub(crate) use route::RequestRoute;
 use transport::Transport;
 
 const PO0_PREFIX: &str = "pgnfw_";
+const PO0_API_PATH: &str = "/api/firewall/";
+const GGY_REQUEST: &str = "https://www.guguyun.com/f/whitelist";
 const PO0_INTERVAL: Duration = Duration::from_secs(5);
 const GGY_INTERVAL: Duration = Duration::from_secs(11);
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
 pub const DEFAULT_INTERVAL_SECS: u32 = 5;
 const BAD_SLOT: &str = "slot must be 0, 1, 2, 3, or 4";
 
-/// A po0 token or a ggy link. `value` has no `@slot` suffix. `slot` is only set for po0.
+/// A po0 or ggy key. `value` is always the key alone — never a URL. `slot` is only set for po0.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Secret {
     pub kind: WhitelistKind,
@@ -37,37 +39,55 @@ pub struct Secret {
 
 impl Secret {
     pub fn new(value: &str) -> Option<Self> {
+        match parse_one(value.trim()) {
+            Ok(secret) => secret,
+            Err(_) => None,
+        }
+    }
+
+    /// Stored rows may still hold a full URL until migration; `kind` unlocks a bare ggy key.
+    pub fn from_stored(value: &str, kind: Option<WhitelistKind>) -> Option<Self> {
         let value = value.trim();
-        if is_po0_token(value) {
-            return Some(Self {
+        if let Ok(Some(secret)) = parse_one(value) {
+            return Some(secret);
+        }
+        match kind {
+            Some(WhitelistKind::Ggy) if is_bare_key(value) => Some(Self {
+                kind: WhitelistKind::Ggy,
+                value: value.to_owned(),
+                slot: None,
+            }),
+            Some(WhitelistKind::Po0) if is_po0_token(value) => Some(Self {
                 kind: WhitelistKind::Po0,
                 value: value.to_owned(),
                 slot: None,
-            });
+            }),
+            _ => None,
         }
-        ggy_token(value).map(|_| Self {
-            kind: WhitelistKind::Ggy,
-            value: value.to_owned(),
-            slot: None,
-        })
     }
 
-    fn secret(&self) -> &str {
+    pub fn request_url(&self) -> String {
         match self.kind {
-            WhitelistKind::Po0 => &self.value,
-            WhitelistKind::Ggy => ggy_token(&self.value).unwrap_or(&self.value),
+            WhitelistKind::Po0 => format!(
+                "https://124.221.69.228{PO0_API_PATH}{}",
+                crate::util::encode_component(&self.value)
+            ),
+            WhitelistKind::Ggy => ggy_request_url(&self.value),
         }
     }
 
     pub fn label(&self) -> String {
-        let secret = self.secret();
-        let head: String = secret.chars().take(12).collect();
+        let head: String = self.value.chars().take(12).collect();
         format!("{head}…")
     }
 
     pub fn redact(&self, text: &str) -> String {
-        text.replace(self.secret(), &self.label())
+        text.replace(&self.value, &self.label())
     }
+}
+
+pub fn ggy_request_url(key: &str) -> String {
+    format!("{GGY_REQUEST}?token={}", crate::util::encode_component(key))
 }
 
 fn is_po0_token(value: &str) -> bool {
@@ -76,7 +96,86 @@ fn is_po0_token(value: &str) -> bool {
         && !value.contains(|c: char| c.is_whitespace() || ",|;、@".contains(c))
 }
 
-fn ggy_token(value: &str) -> Option<&str> {
+fn is_bare_key(value: &str) -> bool {
+    !value.is_empty()
+        && !value.contains(char::is_whitespace)
+        && !value.contains("://")
+        && !value.contains(['?', '#', '/', '\\'])
+}
+
+fn percent_decode(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+fn slot_from_query(query: &str) -> Result<Option<u8>, &'static str> {
+    let mut slot = None;
+    for pair in query.split('&') {
+        let Some(raw) = pair.strip_prefix("slot=") else {
+            continue;
+        };
+        let raw = raw.split('#').next().unwrap_or(raw);
+        if raw.len() == 1
+            && let Some(digit) = raw.as_bytes().first()
+            && digit.is_ascii_digit()
+        {
+            let value = *digit - b'0';
+            if value <= 4 {
+                slot = Some(value);
+                continue;
+            }
+        }
+        return Err(BAD_SLOT);
+    }
+    Ok(slot)
+}
+
+fn parse_po0_url(value: &str) -> Result<Option<Secret>, &'static str> {
+    if value.contains(char::is_whitespace) {
+        return Ok(None);
+    }
+    let rest = value
+        .strip_prefix("https://")
+        .or_else(|| value.strip_prefix("http://"));
+    let Some(rest) = rest else {
+        return Ok(None);
+    };
+    let Some(idx) = rest.find(PO0_API_PATH) else {
+        return Ok(None);
+    };
+    let after = &rest[idx + PO0_API_PATH.len()..];
+    let (path, query) = match after.split_once('?') {
+        Some((path, query)) => (path, Some(query.split('#').next().unwrap_or(query))),
+        None => (after.split('#').next().unwrap_or(after), None),
+    };
+    let token = path.strip_suffix("/add").unwrap_or(path).trim_end_matches('/');
+    if token.is_empty() {
+        return Ok(None);
+    }
+    let token = percent_decode(token).unwrap_or_else(|| token.to_owned());
+    if !is_po0_token(&token) {
+        return Ok(None);
+    }
+    Ok(Some(Secret {
+        kind: WhitelistKind::Po0,
+        value: token,
+        slot: query.map(slot_from_query).transpose()?.flatten(),
+    }))
+}
+
+fn ggy_key_from_url(value: &str) -> Option<String> {
     if value.contains(char::is_whitespace) {
         return None;
     }
@@ -92,10 +191,12 @@ fn ggy_token(value: &str) -> Option<&str> {
         return None;
     }
     let query = tail.split_once('?')?.1.split('#').next()?;
-    query
+    let raw = query
         .split('&')
         .find_map(|pair| pair.strip_prefix("token="))
-        .filter(|token| !token.is_empty())
+        .filter(|token| !token.is_empty())?;
+    let key = percent_decode(raw).unwrap_or_else(|| raw.to_owned());
+    is_bare_key(&key).then_some(key)
 }
 
 fn parts(text: &str) -> impl Iterator<Item = &str> {
@@ -132,24 +233,39 @@ fn push_unique(secrets: &mut Vec<Secret>, secret: Secret) {
     }
 }
 
-/// Splits pasted text into po0 tokens and ggy links. `pgnfw_…@N` keeps slot N when N is 0 to 4.
+fn parse_one(part: &str) -> Result<Option<Secret>, &'static str> {
+    if let Some(secret) = parse_po0_url(part)? {
+        return Ok(Some(secret));
+    }
+    let po0_head = part.split_once('@').map_or(part, |(head, _)| head);
+    if po0_head.starts_with(PO0_PREFIX) {
+        let (value, slot) = po0_token(part)?;
+        if !is_po0_token(&value) {
+            return Ok(None);
+        }
+        return Ok(Some(Secret {
+            kind: WhitelistKind::Po0,
+            value,
+            slot,
+        }));
+    }
+    if let Some(key) = ggy_key_from_url(part) {
+        return Ok(Some(Secret {
+            kind: WhitelistKind::Ggy,
+            value: key,
+            slot: None,
+        }));
+    }
+    Ok(None)
+}
+
+/// Splits pasted text into po0 / ggy keys. URLs are reduced to the key. `pgnfw_…@N` keeps slot N.
 pub fn parse_secrets(text: &str) -> Result<Vec<Secret>, &'static str> {
     let mut secrets = Vec::new();
     for part in parts(text) {
-        let secret = if part.starts_with(PO0_PREFIX) {
-            let (value, slot) = po0_token(part)?;
-            let Some(mut secret) = Secret::new(&value) else {
-                continue;
-            };
-            secret.slot = slot;
-            secret
-        } else {
-            let Some(secret) = Secret::new(part) else {
-                continue;
-            };
-            secret
-        };
-        push_unique(&mut secrets, secret);
+        if let Some(secret) = parse_one(part)? {
+            push_unique(&mut secrets, secret);
+        }
     }
     Ok(secrets)
 }
@@ -158,16 +274,43 @@ pub fn parse_secrets(text: &str) -> Result<Vec<Secret>, &'static str> {
 pub fn parse_secrets_ignoring_slots(text: &str) -> Vec<Secret> {
     let mut secrets = Vec::new();
     for part in parts(text) {
-        let part = if part.starts_with(PO0_PREFIX) {
+        let part = if part.split_once('@').is_some_and(|(head, _)| head.starts_with(PO0_PREFIX)) {
             part.split('@').next().unwrap_or(part)
         } else {
             part
         };
-        if let Some(secret) = Secret::new(part) {
+        if let Ok(Some(mut secret)) = parse_one(part) {
+            secret.slot = None;
             push_unique(&mut secrets, secret);
         }
     }
     secrets
+}
+
+/// Rewrite stored URLs to keys and fill `kind`. Returns whether anything changed.
+pub fn normalize_settings(settings: &mut WhitelistSettings) -> bool {
+    let mut changed = false;
+    for entry in &mut settings.entries {
+        let Some(secret) = Secret::from_stored(&entry.value, Some(entry.kind)) else {
+            continue;
+        };
+        if entry.value != secret.value || entry.kind != secret.kind {
+            entry.value = secret.value;
+            entry.kind = secret.kind;
+            changed = true;
+        }
+        if secret.kind == WhitelistKind::Ggy {
+            if entry.slot.take().is_some() {
+                changed = true;
+            }
+        } else if entry.slot.is_none()
+            && let Some(slot) = secret.slot
+        {
+            entry.slot = Some(slot);
+            changed = true;
+        }
+    }
+    changed
 }
 
 pub fn checked_slot(slot: Option<u8>) -> Result<Option<u8>, &'static str> {
@@ -371,9 +514,11 @@ impl Whitelist {
 }
 
 fn describe(entry: &EntryRecord) -> Option<Secret> {
-    let mut secret = Secret::new(&entry.value)?;
+    let mut secret = Secret::from_stored(&entry.value, Some(entry.kind))?;
     if secret.kind == WhitelistKind::Po0 {
-        secret.slot = entry.slot.filter(|slot| *slot <= 4);
+        secret.slot = entry.slot.filter(|slot| *slot <= 4).or(secret.slot);
+    } else {
+        secret.slot = None;
     }
     Some(secret)
 }
@@ -620,7 +765,19 @@ mod tests {
         assert_eq!(po0.label(), "pgnfw_abc123…");
         let ggy = Secret::new("https://x.guguyun.com/api/wl?a=1&token=t0ken").unwrap();
         assert_eq!(ggy.kind, WhitelistKind::Ggy);
-        assert_eq!(ggy.secret(), "t0ken");
+        assert_eq!(ggy.value, "t0ken");
+        let from_url = Secret::new(
+            "https://124.221.69.228/api/firewall/pgnfw_fromurl01/add?slot=2",
+        )
+        .unwrap();
+        assert_eq!(from_url.value, "pgnfw_fromurl01");
+        assert_eq!(from_url.slot, Some(2));
+        assert_eq!(
+            Secret::from_stored("bareggykey01", Some(WhitelistKind::Ggy))
+                .unwrap()
+                .value,
+            "bareggykey01"
+        );
         for invalid in [
             "pgnfw_",
             "pgnfw_a b",
@@ -629,6 +786,7 @@ mod tests {
             "https://guguyun.com/?token=",
             "https://evilguguyun.com/?token=x",
             "token",
+            "bareggykey01",
         ] {
             assert_eq!(Secret::new(invalid), None, "{invalid}");
         }
@@ -639,11 +797,34 @@ mod tests {
         let text = "pgnfw_one@note, pgnfw_two;https://guguyun.com/w?token=g、pgnfw_one\nrubbish";
         let parsed = parse_secrets(text).unwrap();
         let values: Vec<_> = parsed.iter().map(|s| s.value.as_str()).collect();
-        assert_eq!(
-            values,
-            ["pgnfw_one", "pgnfw_two", "https://guguyun.com/w?token=g"]
-        );
+        assert_eq!(values, ["pgnfw_one", "pgnfw_two", "g"]);
         assert!(parsed.iter().all(|secret| secret.slot.is_none()));
+    }
+
+    #[test]
+    fn normalizes_stored_urls_to_keys() {
+        let mut settings = WhitelistSettings {
+            enabled: true,
+            entries: vec![
+                EntryRecord {
+                    kind: WhitelistKind::Po0,
+                    value: "https://124.221.69.228/api/firewall/pgnfw_legacyurl".into(),
+                    ..EntryRecord::new("a", "", "unused", WhitelistKind::Po0)
+                },
+                EntryRecord {
+                    kind: WhitelistKind::Ggy,
+                    value: "https://www.guguyun.com/f/whitelist?token=ctecsfw_old".into(),
+                    slot: Some(1),
+                    ..EntryRecord::new("b", "", "unused", WhitelistKind::Ggy)
+                },
+            ],
+        };
+        assert!(normalize_settings(&mut settings));
+        assert_eq!(settings.entries[0].value, "pgnfw_legacyurl");
+        assert_eq!(settings.entries[0].kind, WhitelistKind::Po0);
+        assert_eq!(settings.entries[1].value, "ctecsfw_old");
+        assert_eq!(settings.entries[1].slot, None);
+        assert!(!normalize_settings(&mut settings));
     }
 
     #[test]
@@ -665,7 +846,7 @@ mod tests {
 
     #[test]
     fn po0_interval_stays_between_one_second_and_one_hour() {
-        let entry = EntryRecord::new("a", "", "pgnfw_abc");
+        let entry = EntryRecord::new("a", "", "pgnfw_abc", WhitelistKind::Po0);
         assert_eq!(entry.interval_secs, DEFAULT_INTERVAL_SECS);
         assert_eq!(entry_interval(&entry), Duration::from_secs(5));
         let mut fast = entry.clone();
@@ -696,7 +877,7 @@ mod tests {
         let whitelist = Whitelist::start(
             WhitelistSettings {
                 enabled: false,
-                entries: vec![EntryRecord::new("a", "", "pgnfw_abc")],
+                entries: vec![EntryRecord::new("a", "", "pgnfw_abc", WhitelistKind::Po0)],
             },
             dir.join("whitelist.json"),
             Box::new(move || {

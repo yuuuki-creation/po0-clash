@@ -197,7 +197,7 @@ fn whitelist_slot_and_interval_round_trip() {
     assert_eq!(pinned[0].slot, Some(0));
     assert_eq!(pinned[0].interval_secs, 5);
     let id = pinned[0].id.clone();
-    core.update_whitelist_entry(id.clone(), " renamed ".into(), Some(4), 120)
+    core.update_whitelist_entry(id.clone(), " renamed ".into(), None, Some(4), 120)
         .unwrap();
     let updated = core.whitelist().entries.into_iter().next().unwrap();
     assert_eq!(updated.name, "renamed");
@@ -218,8 +218,15 @@ fn whitelist_slot_and_interval_round_trip() {
         .unwrap();
     assert_eq!(ggy[0].slot, None);
     assert_eq!(ggy[0].interval_secs, 5);
-    core.update_whitelist_entry(ggy[0].id.clone(), "ggy".into(), Some(4), 90)
-        .unwrap();
+    assert_eq!(ggy[0].label, "slotggy…");
+    core.update_whitelist_entry(
+        ggy[0].id.clone(),
+        "ggy".into(),
+        Some("https://www.guguyun.com/f/whitelist?token=slotggy2".into()),
+        Some(4),
+        90,
+    )
+    .unwrap();
     let ggy = core
         .whitelist()
         .entries
@@ -227,6 +234,7 @@ fn whitelist_slot_and_interval_round_trip() {
         .find(|entry| entry.kind == WhitelistKind::Ggy)
         .unwrap();
     assert_eq!(ggy.name, "ggy");
+    assert_eq!(ggy.label, "slotggy2…");
     assert_eq!(ggy.slot, None);
     assert_eq!(ggy.interval_secs, 5);
     assert!(
@@ -234,7 +242,7 @@ fn whitelist_slot_and_interval_round_trip() {
             .is_err()
     );
     assert!(
-        core.update_whitelist_entry(id, "line".into(), Some(8), 5)
+        core.update_whitelist_entry(id, "line".into(), None, Some(8), 5)
             .is_err()
     );
     core.shutdown();

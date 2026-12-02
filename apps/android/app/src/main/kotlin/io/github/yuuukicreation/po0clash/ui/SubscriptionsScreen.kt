@@ -79,7 +79,6 @@ private fun ProfileList(vm: AppViewModel, profiles: List<Profile>, onOpen: (Prof
     val sheets = LocalSheets.current
     val add = stringResource(R.string.add)
     val importLabel = stringResource(R.string.import_file)
-    val importTitle = stringResource(R.string.import_links)
     val linksHint = stringResource(R.string.share_links)
     val addTitle = stringResource(R.string.add_subscription)
     val urlHint = stringResource(R.string.subscription_url)
@@ -99,6 +98,7 @@ private fun ProfileList(vm: AppViewModel, profiles: List<Profile>, onOpen: (Prof
             TextSheet(addTitle, urlHint, multiline = false, confirm = add, namePlaceholder = nameHint) { text, name -> vm.addSubscription(text, name) }
         }
     }
+    val importNode = stringResource(R.string.import_node)
     val actions = listOf(
         PageAction(
             LineIcons.Refresh,
@@ -111,11 +111,11 @@ private fun ProfileList(vm: AppViewModel, profiles: List<Profile>, onOpen: (Prof
                 anchor,
                 listOf(
                     SheetAction(importLabel) { pickFile.launch(arrayOf("*/*")) },
-                    SheetAction(importTitle) {
-                        sheets.show { TextSheet(importTitle, linksHint, multiline = true, confirm = add) { text, _ -> vm.importLinks(text) } }
-                    },
                 ),
             )
+        },
+        PageAction(LineIcons.Link, importNode, enabled = !adding) {
+            sheets.show { TextSheet(importNode, linksHint, multiline = true, confirm = add) { text, _ -> vm.importLinks(text) } }
         },
         PageAction(LineIcons.Plus, addTitle, busy = adding, onClick = addProfile),
     )

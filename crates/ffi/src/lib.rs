@@ -1460,12 +1460,13 @@ impl Po0Core {
         &self,
         id: String,
         name: String,
+        text: Option<String>,
         slot: Option<u8>,
         interval_secs: u32,
     ) -> Result<()> {
         Ok(self
             .inner
-            .update_whitelist_entry(id, name, slot, interval_secs)?)
+            .update_whitelist_entry(id, name, text, slot, interval_secs)?)
     }
 
     pub fn remove_whitelist_entry(&self, id: String) -> Result<()> {

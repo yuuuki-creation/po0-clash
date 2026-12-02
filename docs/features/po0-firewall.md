@@ -140,9 +140,11 @@ IPv6 来源。连接池保留一个 DIRECT 连接和当前直连入口的连接�
 
 Windows、macOS 和 Android 的加白由 `crates/core` 的 `whitelist` 模块执行。Flutter 维护版不在此列。
 
+粘贴时按内容自动识别商家，不必选手动类型：`pgnfw_…` 或 `https://…/api/firewall/…` 是 po0，`*.guguyun.com` 带 `token=` 的链接是 ggy。完整链接会抽出密钥再保存；请求时用密钥拼回固定端点（po0：`https://124.221.69.228/api/firewall/{key}`，ggy：`https://www.guguyun.com/f/whitelist?token={key}`）。启动时把旧版存下来的完整链接改写成密钥。编辑时可改密钥（留空则保留）。
+
 每条 po0 保存 `slot` 和 `intervalSecs`。
 
-- `slot` 为空时发送 `POST …/add`。值为 0 到 4 时发送 `POST …/add?slot=N`。粘贴 `pgnfw_…@N` 时，N 优先于表单里的槽位。非数字后缀被丢掉。数字不在 0 到 4 时，添加失败。
+- `slot` 为空时发送 `POST …/add`。值为 0 到 4 时发送 `POST …/add?slot=N`。粘贴 `pgnfw_…@N` 或 URL 上的 `?slot=N` 时，N 优先于表单里的槽位。非数字后缀被丢掉。数字不在 0 到 4 时，添加失败。
 - `intervalSecs` 是这一条的检查间隔，1 到 3600 秒，缺省 5。调度按每条自己的下一次到期时间醒来。连续失败时只拉长这一条，倍数为间隔的 2、4、8、16 倍，最长 30 秒。
 - ggy 的全部条目固定 11 秒，忽略槽位和间隔。
 - 出口不在名单里时才发送 add。已经在名单里的出口留在原处。它离开名单之后，下一次 add 才带上槽位。

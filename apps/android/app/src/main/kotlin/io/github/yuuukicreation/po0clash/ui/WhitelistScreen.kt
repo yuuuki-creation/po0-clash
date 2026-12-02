@@ -134,7 +134,6 @@ private fun EntryEditor(entry: WhitelistEntry?, vm: AppViewModel) {
     val sheets = LocalSheets.current
     val colors = palette
     val adding = entry == null
-    val po0 = entry == null || entry.kind == WhitelistKind.PO0
     var text by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(entry?.name.orEmpty()) }
     val initial = splitInterval(entry?.intervalSecs?.toInt() ?: 5)
@@ -144,7 +143,13 @@ private fun EntryEditor(entry: WhitelistEntry?, vm: AppViewModel) {
     val unit = IntervalUnit.entries.firstOrNull { it.name == unitName } ?: IntervalUnit.SEC
     val slot = parseSlot(slotText)
     val seconds = toSeconds(amount, unit)
-    val valid = (!adding || text.isNotBlank()) && (!po0 || (slot != SLOT_INVALID && seconds != null))
+    val pasteLooksPo0 = text.contains("pgnfw_", ignoreCase = false) || text.contains("/api/firewall/", ignoreCase = true)
+    val showSchedule = when {
+        entry != null && text.isBlank() -> entry.kind == WhitelistKind.PO0
+        text.isBlank() -> true
+        else -> pasteLooksPo0
+    }
+    val valid = (!adding || text.isNotBlank()) && (!showSchedule || (slot != SLOT_INVALID && seconds != null))
     val confirm = stringResource(if (adding) R.string.add else R.string.save)
     SheetTitle(stringResource(if (adding) R.string.whitelist_add else R.string.edit))
     Column(
@@ -173,11 +178,14 @@ private fun EntryEditor(entry: WhitelistEntry?, vm: AppViewModel) {
                 )
             }
         }
-        if (adding) {
-            SheetField(text, { text = it }, stringResource(R.string.whitelist_text), multiline = true)
-        }
+        SheetField(
+            text,
+            { text = it },
+            stringResource(if (adding) R.string.whitelist_text else R.string.whitelist_secret),
+            multiline = true,
+        )
         SheetField(name, { name = it }, stringResource(R.string.whitelist_name), multiline = false, keyboardType = KeyboardType.Text)
-        if (po0) {
+        if (showSchedule) {
             SheetField(slotText, { slotText = it }, stringResource(R.string.whitelist_slot_hint), multiline = false, keyboardType = KeyboardType.Number)
             Text(stringResource(R.string.whitelist_interval), style = MaterialTheme.typography.bodyLarge)
             SheetField(amount, { amount = it }, stringResource(R.string.whitelist_interval_range), multiline = false, keyboardType = KeyboardType.Number)
@@ -206,7 +214,7 @@ private fun EntryEditor(entry: WhitelistEntry?, vm: AppViewModel) {
         val secs = seconds ?: 5
         sheets.dismiss()
         if (entry == null) vm.addWhitelist(text, name, chosen, secs)
-        else vm.updateWhitelist(entry.id, name, if (po0) chosen else null, if (po0) secs else 5)
+        else vm.updateWhitelist(entry.id, name, text.ifBlank { null }, if (showSchedule) chosen else null, if (showSchedule) secs else 5)
     }
 }
 

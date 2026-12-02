@@ -22,6 +22,7 @@
     <string name="add_subscription">サブスクリプションを追加</string>
     <string name="subscription_url">サブスクリプション URL</string>
     <string name="import_links">共有リンクをインポート</string>
+    <string name="import_node">ノードをインポート</string>
     <string name="share_links">共有リンク（1 行に 1 つ）</string>
     <string name="links_profile">インポートしたノード</string>
     <string name="usage">%2$s 中 %1$s 使用</string>
@@ -37,7 +38,8 @@
     <string name="whitelist_enabled">自動ホワイトリスト</string>
     <string name="whitelist_add">ホワイトリスト項目を追加</string>
     <string name="whitelist_name">名前</string>
-    <string name="whitelist_text">po0 トークンまたは ggy リンク（1 行に 1 つ）</string>
+    <string name="whitelist_text">po0 / ggy のキーまたは完全なリンク（1 行に 1 つ）。提供者は自動判定</string>
+    <string name="whitelist_secret">空欄で現在のキーを維持。新しいキーやリンクも可</string>
     <string name="whitelist_now">今すぐ実行</string>
     <string name="whitelist_pending">未実行</string>
     <string name="whitelist_slot">固定スロット</string>

@@ -666,6 +666,11 @@ struct Fields {
         try parse(key, try raw(key), read)
     }
 
+    func optional<Value>(_ key: String, _ read: (Any) throws -> Value) throws -> Value? {
+        guard let value = values[key], !(value is NSNull) else { return nil }
+        return try parse(key, value, read)
+    }
+
     private func parse<Value>(_ key: String, _ value: Any, _ read: (Any) throws -> Value) throws -> Value {
         do {
             return try read(value)

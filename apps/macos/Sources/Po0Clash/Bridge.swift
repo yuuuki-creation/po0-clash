@@ -179,6 +179,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             try await core.updateWhitelistEntry(
                 try args.required("id", Wire.string),
                 name: try args.required("name", Wire.string),
+                text: try args.optional("text", Wire.string),
                 slot: try whitelistSlot(args),
                 intervalSecs: try whitelistInterval(args)
             )

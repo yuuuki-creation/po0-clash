@@ -125,8 +125,8 @@ final class CoreClient: @unchecked Sendable {
     func addWhitelistEntries(_ text: String, name: String, slot: UInt8?, intervalSecs: UInt32) async throws -> [WhitelistEntry] {
         try await work { try $0.addWhitelistEntries(text: text, name: name, slot: slot, intervalSecs: intervalSecs) }
     }
-    func updateWhitelistEntry(_ id: String, name: String, slot: UInt8?, intervalSecs: UInt32) async throws {
-        try await control { try $0.updateWhitelistEntry(id: id, name: name, slot: slot, intervalSecs: intervalSecs) }
+    func updateWhitelistEntry(_ id: String, name: String, text: String?, slot: UInt8?, intervalSecs: UInt32) async throws {
+        try await control { try $0.updateWhitelistEntry(id: id, name: name, text: text, slot: slot, intervalSecs: intervalSecs) }
     }
     func removeWhitelistEntry(_ id: String) async throws { try await control { try $0.removeWhitelistEntry(id: id) } }
     func whitelistNow() async throws { try await work { $0.whitelistNow() } }

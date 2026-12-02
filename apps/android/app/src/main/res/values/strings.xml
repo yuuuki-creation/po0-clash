@@ -27,6 +27,7 @@
     <string name="add_subscription">Add subscription</string>
     <string name="subscription_url">Subscription URL</string>
     <string name="import_links">Import share links</string>
+    <string name="import_node">Import node</string>
     <string name="share_links">Share links, one per line</string>
     <string name="links_profile">Imported nodes</string>
     <plurals name="imported_links">
@@ -47,7 +48,8 @@
     <string name="whitelist_enabled">Auto whitelist</string>
     <string name="whitelist_add">Add whitelist entries</string>
     <string name="whitelist_name">Name</string>
-    <string name="whitelist_text">po0 tokens or ggy links, one per line</string>
+    <string name="whitelist_text">po0 or ggy key or full link, one per line; vendor is detected automatically</string>
+    <string name="whitelist_secret">Leave empty to keep the key, or paste a new key or link</string>
     <string name="whitelist_now">Run now</string>
     <string name="whitelist_pending">Not run yet</string>
     <string name="whitelist_slot">Pinned slot</string>

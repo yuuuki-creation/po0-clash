@@ -22,6 +22,7 @@
     <string name="add_subscription">Добавить подписку</string>
     <string name="subscription_url">URL подписки</string>
     <string name="import_links">Импорт ссылок</string>
+    <string name="import_node">Импорт узла</string>
     <string name="share_links">Ссылки, по одной в строке</string>
     <string name="links_profile">Импортированные узлы</string>
     <string name="usage">Использовано %1$s из %2$s</string>
@@ -37,7 +38,8 @@
     <string name="whitelist_enabled">Автодобавление в белый список</string>
     <string name="whitelist_add">Добавить записи белого списка</string>
     <string name="whitelist_name">Название</string>
-    <string name="whitelist_text">Токены po0 или ссылки ggy, по одной в строке</string>
+    <string name="whitelist_text">Ключ или полная ссылка po0 / ggy, по одной в строке; провайдер определяется сам</string>
+    <string name="whitelist_secret">Оставьте пустым, чтобы сохранить ключ, или вставьте новый ключ или ссылку</string>
     <string name="whitelist_now">Запустить сейчас</string>
     <string name="whitelist_pending">Ещё не запускалось</string>
     <string name="whitelist_slot">Закреплённый слот</string>

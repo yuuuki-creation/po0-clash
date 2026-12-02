@@ -161,6 +161,10 @@ impl Core {
             }
             store.save()?;
         }
+        store.update(|s| {
+            whitelist::normalize_settings(&mut s.whitelist);
+            Ok(())
+        })?;
         if cleared {
             store.update(|s| {
                 s.legacy_local_profiles_migrated = true;
@@ -2005,7 +2009,9 @@ impl Core {
         let ids = self.update_whitelist(|w| {
             let mut ids = Vec::new();
             for secret in secrets {
-                if w.entries.iter().any(|entry| entry.value == secret.value) {
+                if w.entries.iter().any(|entry| {
+                    entry.kind == secret.kind && entry.value == secret.value
+                }) {
                     continue;
                 }
                 let id = util::random_id();
@@ -2017,7 +2023,7 @@ impl Core {
                     } else {
                         whitelist::DEFAULT_INTERVAL_SECS
                     },
-                    ..EntryRecord::new(id.clone(), name.clone(), secret.value)
+                    ..EntryRecord::new(id.clone(), name.clone(), secret.value, secret.kind)
                 });
                 ids.push(id);
             }
@@ -2036,6 +2042,7 @@ impl Core {
         &self,
         id: String,
         name: String,
+        text: Option<String>,
         slot: Option<u8>,
         interval_secs: u32,
     ) -> Result<()> {
@@ -2043,16 +2050,44 @@ impl Core {
             whitelist::checked_slot(slot).map_err(|message| CoreError::Invalid(message.into()))?;
         let interval = whitelist::clamp_interval(interval_secs);
         let name = name.trim().to_owned();
+        let replacement = match text.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
+            Some(text) => {
+                let mut secrets = whitelist::parse_secrets(text)
+                    .map_err(|message| CoreError::Invalid(message.into()))?;
+                if secrets.len() != 1 {
+                    return Err(CoreError::Invalid(
+                        "edit expects one po0 token or ggy key".into(),
+                    ));
+                }
+                Some(secrets.remove(0))
+            }
+            None => None,
+        };
         self.update_whitelist(|w| {
+            if let Some(secret) = &replacement
+                && w.entries.iter().any(|entry| {
+                    entry.id != id && entry.kind == secret.kind && entry.value == secret.value
+                })
+            {
+                return Err(CoreError::Invalid("whitelist entry already exists".into()));
+            }
             let entry = w
                 .entries
                 .iter_mut()
                 .find(|entry| entry.id == id)
                 .ok_or_else(|| CoreError::Invalid("no such whitelist entry".into()))?;
             entry.name = name;
-            if whitelist::Secret::new(&entry.value)
-                .is_some_and(|secret| secret.kind == WhitelistKind::Po0)
-            {
+            if let Some(secret) = replacement {
+                entry.value = secret.value;
+                entry.kind = secret.kind;
+                if secret.kind == WhitelistKind::Po0 {
+                    entry.slot = secret.slot.or(slot);
+                    entry.interval_secs = interval;
+                } else {
+                    entry.slot = None;
+                    entry.interval_secs = whitelist::DEFAULT_INTERVAL_SECS;
+                }
+            } else if entry.kind == WhitelistKind::Po0 {
                 entry.slot = slot;
                 entry.interval_secs = interval;
             } else {
@@ -2251,7 +2286,9 @@ impl Core {
         text.push_str("\n== mihomo.log ==\n");
         text.push_str(&self.mihomo_log.read_all());
         for entry in &settings.whitelist.entries {
-            if let Some(secret) = whitelist::Secret::new(&entry.value) {
+            if let Some(secret) =
+                whitelist::Secret::from_stored(&entry.value, Some(entry.kind))
+            {
                 text = secret.redact(&text);
             }
         }
@@ -2381,6 +2418,7 @@ fn import_legacy(store: &Store, paths: &Paths, options: &CoreOptions) {
                     util::random_id(),
                     name.clone(),
                     secret.value,
+                    secret.kind,
                 ));
             }
         }

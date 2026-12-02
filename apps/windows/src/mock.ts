@@ -311,13 +311,30 @@ const commands: Record<string, (args: any) => unknown> = {
     emit('whitelist');
     return lines.length;
   },
-  update_whitelist_entry({ id, name, slot, intervalSecs }) {
+  update_whitelist_entry({ id, name, text, slot, intervalSecs }) {
     whitelist = {
       ...whitelist,
       entries: whitelist.entries.map((entry) => {
         if (entry.id !== id) return entry;
-        if (entry.kind === 'ggy') return { ...entry, name, slot: null };
-        return { ...entry, name, slot: slot ?? null, intervalSecs: intervalSecs ?? entry.intervalSecs };
+        const next = text?.trim();
+        let kind = entry.kind;
+        let label = entry.label;
+        if (next) {
+          const ggy = next.startsWith('http') || next.includes('guguyun');
+          const key = next.includes('token=') ? (next.split('token=')[1]?.split('&')[0] ?? next) : next.replace(/@[0-4]$/, '');
+          kind = ggy || !key.startsWith('pgnfw_') ? 'ggy' : 'po0';
+          label = `${key.slice(0, 12)}…`;
+        }
+        if (kind === 'ggy') return { ...entry, name, kind, label, slot: null, intervalSecs: 5 };
+        const pasted = next?.match(/@([0-4])$/)?.[1];
+        return {
+          ...entry,
+          name,
+          kind,
+          label,
+          slot: pasted != null ? Number(pasted) : slot ?? null,
+          intervalSecs: intervalSecs ?? entry.intervalSecs,
+        };
       }),
     };
     emit('whitelist');

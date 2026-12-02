@@ -268,11 +268,12 @@ pub async fn update_whitelist_entry(
     core: CoreState<'_>,
     id: String,
     name: String,
+    text: Option<String>,
     slot: Option<u8>,
     interval_secs: u32,
 ) -> Reply<()> {
     blocking(&core, move |c| {
-        c.update_whitelist_entry(id, name, slot, interval_secs)
+        c.update_whitelist_entry(id, name, text, slot, interval_secs)
     })
     .await
 }

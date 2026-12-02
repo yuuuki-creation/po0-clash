@@ -77,12 +77,14 @@ fn default_interval_secs() -> u32 {
     5
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryRecord {
     pub id: String,
     pub name: String,
+    /// Key only. Legacy rows may still hold a full URL until `normalize_settings` runs.
     pub value: String,
+    pub kind: crate::model::WhitelistKind,
     /// Pinned po0 slot, 0 to 4. Empty means the FIFO area. ggy leaves this empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<u8>,
@@ -91,12 +93,52 @@ pub struct EntryRecord {
     pub interval_secs: u32,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EntryRecordWire {
+    id: String,
+    name: String,
+    value: String,
+    kind: Option<crate::model::WhitelistKind>,
+    #[serde(default)]
+    slot: Option<u8>,
+    #[serde(default = "default_interval_secs")]
+    interval_secs: u32,
+}
+
+impl<'de> Deserialize<'de> for EntryRecord {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let wire = EntryRecordWire::deserialize(deserializer)?;
+        let kind = wire.kind.unwrap_or_else(|| {
+            crate::whitelist::Secret::new(&wire.value)
+                .map(|secret| secret.kind)
+                .unwrap_or(crate::model::WhitelistKind::Po0)
+        });
+        Ok(Self {
+            id: wire.id,
+            name: wire.name,
+            value: wire.value,
+            kind,
+            slot: wire.slot,
+            interval_secs: wire.interval_secs,
+        })
+    }
+}
+
 impl EntryRecord {
-    pub fn new(id: impl Into<String>, name: impl Into<String>, value: impl Into<String>) -> Self {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        value: impl Into<String>,
+        kind: crate::model::WhitelistKind,
+    ) -> Self {
         Self {
             id: id.into(),
             name: name.into(),
             value: value.into(),
+            kind,
             slot: None,
             interval_secs: default_interval_secs(),
         }
@@ -197,7 +239,7 @@ mod tests {
                 s.mode = Mode::Global;
                 s.whitelist
                     .entries
-                    .push(EntryRecord::new("a", "n", "pgnfw_x"));
+                    .push(EntryRecord::new("a", "n", "pgnfw_x", crate::model::WhitelistKind::Po0));
                 Ok(())
             })
             .unwrap();
@@ -226,6 +268,12 @@ mod tests {
             serde_json::from_str(r#"{"id":"a","name":"n","value":"pgnfw_x"}"#).unwrap();
         assert_eq!(entry.slot, None);
         assert_eq!(entry.interval_secs, 5);
+        assert_eq!(entry.kind, crate::model::WhitelistKind::Po0);
+        let ggy: EntryRecord = serde_json::from_str(
+            r#"{"id":"b","name":"n","value":"https://www.guguyun.com/f/whitelist?token=ctecsfw_x"}"#,
+        )
+        .unwrap();
+        assert_eq!(ggy.kind, crate::model::WhitelistKind::Ggy);
         let stored = EntryRecord {
             slot: Some(3),
             interval_secs: 90,
@@ -234,7 +282,10 @@ mod tests {
         let json = serde_json::to_value(&stored).unwrap();
         assert_eq!(json["slot"], 3);
         assert_eq!(json["intervalSecs"], 90);
-        let plain = serde_json::to_value(EntryRecord::new("a", "n", "pgnfw_x")).unwrap();
+        assert_eq!(json["kind"], "po0");
+        let plain =
+            serde_json::to_value(EntryRecord::new("a", "n", "pgnfw_x", crate::model::WhitelistKind::Po0))
+                .unwrap();
         assert!(plain.get("slot").is_none());
         assert_eq!(plain["intervalSecs"], 5);
     }
