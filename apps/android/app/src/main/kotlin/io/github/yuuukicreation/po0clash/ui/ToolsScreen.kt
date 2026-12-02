@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Style
@@ -67,6 +68,7 @@ import kotlinx.coroutines.flow.flowOf
 
 enum class Tool(@param:StringRes val label: Int, val icon: ImageVector) {
     ACTIVITY(R.string.requests, LineIcons.Activity),
+    RULE_MATCH(R.string.rule_match, Icons.Filled.ManageSearch),
     CONFIGURATION(R.string.advanced_config, LineIcons.Sliders),
     BASIC(R.string.basic_config, Icons.Filled.Edit),
     NETWORK(R.string.network, Icons.Filled.VpnKey),
@@ -99,6 +101,7 @@ fun ToolsScreen(vm: AppViewModel) {
             null -> ToolList(vm, onOpen = push)
             Tool.CONFIGURATION -> ConfigurationMenu(onOpen = push, onBack = back)
             Tool.ACTIVITY -> ActivityScreen(vm, back)
+            Tool.RULE_MATCH -> RuleMatchScreen(vm, back)
             Tool.BASIC -> BasicOptionsScreen(vm, back)
             Tool.NETWORK -> NetworkOptionsScreen(vm, back)
             Tool.DNS -> DnsOptionsScreen(vm, back)
@@ -147,7 +150,7 @@ private fun ToolList(vm: AppViewModel, onOpen: (Tool) -> Unit) {
     val scroll = rememberScrollState()
     PageScaffold(stringResource(R.string.tools), scroll.canScrollBackward) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(padding)) {
-            ToolGroup(listOf(Tool.ACTIVITY, Tool.RESOURCES), values, onOpen)
+            ToolGroup(listOf(Tool.ACTIVITY, Tool.RULE_MATCH, Tool.RESOURCES), values, onOpen)
             GroupTitle(stringResource(R.string.settings_section))
             ToolGroup(settingTools, values, onOpen)
             GroupTitle(stringResource(R.string.other))

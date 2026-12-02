@@ -198,6 +198,24 @@ mod tests {
     }
 
     #[test]
+    fn reads_mihomo_rules() {
+        let rules = parse_rules(&json!({
+            "rules": [
+                { "type": "DomainSuffix", "payload": "example.com", "proxy": "Proxy", "size": -1 },
+                { "type": "Match", "payload": "", "proxy": "FINAL", "size": -1 },
+            ]
+        }));
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0].kind, "DomainSuffix");
+        assert_eq!(rules[0].payload, "example.com");
+        assert_eq!(rules[0].proxy, "Proxy");
+        assert_eq!(
+            serde_json::to_value(&rules[1]).unwrap(),
+            json!({ "type": "Match", "payload": "", "proxy": "FINAL" })
+        );
+    }
+
+    #[test]
     fn finds_geo_files_mihomo_would_use() {
         let home = std::env::temp_dir().join(format!("po0-geo-{}", util::random_id()));
         fs::create_dir_all(&home).unwrap();

@@ -6,6 +6,7 @@ abi=$1
 out=$2
 api=${3:-26}
 here=$(cd "$(dirname "$0")" && pwd)
+bash "$here/../patches/apply.sh" "$here/../upstream"
 ndk=${ANDROID_NDK_HOME:?ANDROID_NDK_HOME is not set}
 bin="$ndk/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64/bin"
 

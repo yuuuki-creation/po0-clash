@@ -7,8 +7,8 @@ use tauri_plugin_dialog::DialogExt;
 use super::po0::{
     AppSettings, Connection, Connections, Core, CoreError, EngineOptions, ExitIp, GeoFile,
     HotkeyAction, ImportResult, IntranetIp, LogEntry, Mode, Profile, ProfileEdit, ProfileOverride,
-    Provider, ProviderKind, ProxyGroup, RestoreScope, RouteMode, Rule, Script, Status, Traffic,
-    TrafficOverview, WebDav, WhitelistState,
+    Provider, ProviderKind, ProxyGroup, RestoreScope, RouteMode, Rule, RuleMatch, Script, Status,
+    Traffic, TrafficOverview, WebDav, WhitelistState,
 };
 use super::{Launch, LaunchNotice, autostart, hotkeys, language, loopback};
 
@@ -253,10 +253,26 @@ pub async fn add_whitelist_entries(
     core: CoreState<'_>,
     text: String,
     name: String,
+    slot: Option<u8>,
+    interval_secs: u32,
 ) -> Reply<usize> {
     blocking(&core, move |c| {
-        c.add_whitelist_entries(text, name.trim().to_string())
+        c.add_whitelist_entries(text, name.trim().to_string(), slot, interval_secs)
             .map(|added| added.len())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn update_whitelist_entry(
+    core: CoreState<'_>,
+    id: String,
+    name: String,
+    slot: Option<u8>,
+    interval_secs: u32,
+) -> Reply<()> {
+    blocking(&core, move |c| {
+        c.update_whitelist_entry(id, name, slot, interval_secs)
     })
     .await
 }
@@ -319,6 +335,11 @@ pub async fn update_provider(core: CoreState<'_>, kind: String, name: String) ->
 #[tauri::command]
 pub async fn rules(core: CoreState<'_>) -> Reply<Vec<Rule>> {
     blocking(&core, |c| c.rules()).await
+}
+
+#[tauri::command]
+pub async fn match_rule(core: CoreState<'_>, input: String) -> Reply<RuleMatch> {
+    blocking(&core, |c| c.match_rule(input)).await
 }
 
 #[tauri::command]

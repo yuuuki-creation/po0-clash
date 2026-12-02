@@ -3,6 +3,7 @@
 入口：主导航中的 **加白**，与仪表盘、代理、配置、工具同级——桌面端在侧边栏，手机端在底部导航栏。
 po0 与 ggy 两种加白服务合并在同一个页面、同一个总开关和一张混合条目列表里（见 [ADR 0014](../adr/0014-unified-whitelist.md)）；
 两种服务保留各自的请求方式与执行间隔，ggy 的固定 11 秒见 [ADR 0013](../adr/0013-ggy-page.md)。
+原生版的槽位和每条间隔见文末「原生版」。Flutter 维护版仍按 [ADR 0007](../adr/0007-remove-fixed-slots.md) 忽略槽位。
 
 ## 页面
 
@@ -23,6 +24,8 @@ po0 与 ggy 两种加白服务合并在同一个页面、同一个总开关和�
 | 添加 token | 弹窗第一栏选类型：po0 的 token（`pgnfw_` 开头）或 ggy 的完整加白链接。类型写入对应的列表。 |
 | 编辑 | 显示原类型且不可切换；凭据与备注可改。更换服务类型通过删除后重新添加完成。 |
 | 立即加白 | 对所有已配置的有效条目各执行一次加白（po0 走 `POST …/add`，ggy 请求链接）。 |
+
+上表是 Flutter 维护版。原生版没有统一的 po0 间隔。每条 po0 自带槽位和间隔，见「原生版」。
 | 查询 po0 状态 | 只读 `GET …/<token>`，不会占用白名单坑位；**只对 po0 执行**，没有有效 po0 token 时不显示该按钮。 |
 
 po0 与 ggy 的条目分开保存（`tokenEntries` / `ggyEntries`），同一服务内按 trim 后的完整值查重；
@@ -43,6 +46,7 @@ po0 列表里不会接受 ggy 链接，ggy 列表里也不会接受 po0 token。
 的调度逻辑，都跟随总开关，只各自提供条目列表与间隔；在应用完成初始化（`initProvider` 变为 true）后启动，
 下表的事件对两者都生效。设计取舍见 [ADR 0004](../adr/0004-per-second-read-only-polling.md)、
 [ADR 0005](../adr/0005-token-list-and-poll-interval.md) 与 [ADR 0007](../adr/0007-remove-fixed-slots.md)。
+原生版改由 [ADR 0023](../adr/0023-whitelist-slots-and-intervals.md) 规定槽位和每条间隔。
 
 每轮对每个 po0 token：
 
@@ -128,8 +132,27 @@ IPv6 来源。连接池保留一个 DIRECT 连接和当前直连入口的连接�
 - 6.0：ggy 链接和 po0 token 存在同一个列表里，升级后读取配置时自动移到 ggy 列表。
 - 6.1：po0 与 ggy 各有一个开关。升级后读取配置时两个开关按 OR 合并成总开关——任一开启则总开关开启，
   两边都关闭则关闭；保存的配置不再包含 `ggyEnable`，因此关闭后重新加载不会再次打开。
-- 不支持固定槽位（见 [ADR 0007](../adr/0007-remove-fixed-slots.md)）：加白只走普通 `POST …/add`，旧版本保存的槽位号在
-  读取配置时被忽略。服务端已有的固定槽位记录不受影响，仍会显示在白名单里。
+- Flutter 维护版不支持固定槽位（见 [ADR 0007](../adr/0007-remove-fixed-slots.md)）。加白只走普通 `POST …/add`，读取配置时忽略旧的槽位号。
+- 原生版保存每条 po0 的 `slot` 与 `intervalSecs`（见 [ADR 0023](../adr/0023-whitelist-slots-and-intervals.md)）。从 Flutter 导入时仍丢掉 `@N`。
+  服务端已有的固定槽位记录不受影响，仍会显示在白名单里。
+
+## 原生版
+
+Windows、macOS 和 Android 的加白由 `crates/core` 的 `whitelist` 模块执行。Flutter 维护版不在此列。
+
+每条 po0 保存 `slot` 和 `intervalSecs`。
+
+- `slot` 为空时发送 `POST …/add`。值为 0 到 4 时发送 `POST …/add?slot=N`。粘贴 `pgnfw_…@N` 时，N 优先于表单里的槽位。非数字后缀被丢掉。数字不在 0 到 4 时，添加失败。
+- `intervalSecs` 是这一条的检查间隔，1 到 3600 秒，缺省 5。调度按每条自己的下一次到期时间醒来。连续失败时只拉长这一条，倍数为间隔的 2、4、8、16 倍，最长 30 秒。
+- ggy 的全部条目固定 11 秒，忽略槽位和间隔。
+- 出口不在名单里时才发送 add。已经在名单里的出口留在原处。它离开名单之后，下一次 add 才带上槽位。
+- 服务端返回 403，且正文匹配 `pinned to another slot`（不区分大小写）时，结果记为已加白。请求的槽位没有写上。
+- 表单里的槽位非空时，界面警告这几件事。钉住的出口不参与 FIFO 淘汰。同一个 /24 只能出现一次。出口已经钉在别的槽位时，检查仍算已加白，但不会写入当前槽位。槽位上已有别的网段时，写入可能顶掉那台设备，也可能被拒绝。两台设备钉同一个槽位时会互相覆盖。清空槽位后不再发送 `slot`。服务端记录要到 po0 面板删除。
+- 从 Flutter 导入时丢掉 `@N`。
+
+列表上，设了槽位的 po0 条目显示图钉和槽位号。间隔用秒、分钟或小时输入，保存时换成秒。
+
+代码在 `crates/core/src/whitelist/`、`crates/core/src/settings.rs` 的 `EntryRecord`、`apps/windows/src/pages/Whitelist.tsx` 和 `apps/android/app/src/main/kotlin/io/github/yuuukicreation/po0clash/ui/WhitelistScreen.kt`。
 
 ## 代码位置
 

@@ -1,6 +1,6 @@
 # 0007. 去掉固定槽位
 
-- 状态：已采纳
+- 状态：已取代（见 [0023](0023-whitelist-slots-and-intervals.md)）
 - 日期：2026-09-29
 - 修订：[0004](0004-per-second-read-only-polling.md)、[0005](0005-token-list-and-poll-interval.md) 中与固定槽位（`@N` / `slot`）有关的部分
 

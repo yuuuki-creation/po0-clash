@@ -6,7 +6,7 @@ import { formatAgo, formatBytes, t } from '../../lib/i18n.js';
 
 export const hostOf = (c: any) => c.host || c.destination;
 export const ruleOf = (c: any) => (c.rulePayload ? `${c.rule}(${c.rulePayload})` : c.rule);
-export const chainOf = (c: any) => c.chains.toReversed().join(' / ');
+export const chainOf = (c: any) => (c.chains ?? []).toReversed().join(' / ');
 export const typeOf = (c: any) => `${c.inbound}(${c.network})`;
 
 interface Column {

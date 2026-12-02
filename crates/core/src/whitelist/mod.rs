@@ -24,12 +24,15 @@ const PO0_PREFIX: &str = "pgnfw_";
 const PO0_INTERVAL: Duration = Duration::from_secs(5);
 const GGY_INTERVAL: Duration = Duration::from_secs(11);
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
+pub const DEFAULT_INTERVAL_SECS: u32 = 5;
+const BAD_SLOT: &str = "slot must be 0, 1, 2, 3, or 4";
 
-/// A po0 token or a ggy link; `value` is what the user pasted.
+/// A po0 token or a ggy link. `value` has no `@slot` suffix. `slot` is only set for po0.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Secret {
     pub kind: WhitelistKind,
     pub value: String,
+    pub slot: Option<u8>,
 }
 
 impl Secret {
@@ -39,11 +42,13 @@ impl Secret {
             return Some(Self {
                 kind: WhitelistKind::Po0,
                 value: value.to_owned(),
+                slot: None,
             });
         }
         ggy_token(value).map(|_| Self {
             kind: WhitelistKind::Ggy,
             value: value.to_owned(),
+            slot: None,
         })
     }
 
@@ -93,22 +98,92 @@ fn ggy_token(value: &str) -> Option<&str> {
         .filter(|token| !token.is_empty())
 }
 
-/// Splits pasted text into po0 tokens (`pgnfw_…`, an `@suffix` dropped) and ggy links.
-pub fn parse_secrets(text: &str) -> Vec<Secret> {
-    let mut secrets: Vec<Secret> = Vec::new();
-    for part in text.split(|c: char| c.is_whitespace() || ",|;、".contains(c)) {
+fn parts(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| c.is_whitespace() || ",|;、".contains(c))
+        .filter(|part| !part.is_empty())
+}
+
+/// A single `@0` to `@4` is a slot. Any other all-digit suffix is rejected. A note is dropped.
+fn po0_token(part: &str) -> Result<(String, Option<u8>), &'static str> {
+    let Some((head, suffix)) = part.split_once('@') else {
+        return Ok((part.to_owned(), None));
+    };
+    if let Some(digit) = suffix.as_bytes().first()
+        && suffix.len() == 1
+        && digit.is_ascii_digit()
+    {
+        let slot = *digit - b'0';
+        if slot <= 4 {
+            return Ok((head.to_owned(), Some(slot)));
+        }
+    }
+    if !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(BAD_SLOT);
+    }
+    Ok((head.to_owned(), None))
+}
+
+fn push_unique(secrets: &mut Vec<Secret>, secret: Secret) {
+    if !secrets
+        .iter()
+        .any(|kept| kept.kind == secret.kind && kept.value == secret.value)
+    {
+        secrets.push(secret);
+    }
+}
+
+/// Splits pasted text into po0 tokens and ggy links. `pgnfw_…@N` keeps slot N when N is 0 to 4.
+pub fn parse_secrets(text: &str) -> Result<Vec<Secret>, &'static str> {
+    let mut secrets = Vec::new();
+    for part in parts(text) {
+        let secret = if part.starts_with(PO0_PREFIX) {
+            let (value, slot) = po0_token(part)?;
+            let Some(mut secret) = Secret::new(&value) else {
+                continue;
+            };
+            secret.slot = slot;
+            secret
+        } else {
+            let Some(secret) = Secret::new(part) else {
+                continue;
+            };
+            secret
+        };
+        push_unique(&mut secrets, secret);
+    }
+    Ok(secrets)
+}
+
+/// Flutter import drops every `@suffix`, including a real slot. ADR 0007 still applies there.
+pub fn parse_secrets_ignoring_slots(text: &str) -> Vec<Secret> {
+    let mut secrets = Vec::new();
+    for part in parts(text) {
         let part = if part.starts_with(PO0_PREFIX) {
             part.split('@').next().unwrap_or(part)
         } else {
             part
         };
-        if let Some(secret) = Secret::new(part)
-            && !secrets.contains(&secret)
-        {
-            secrets.push(secret);
+        if let Some(secret) = Secret::new(part) {
+            push_unique(&mut secrets, secret);
         }
     }
     secrets
+}
+
+pub fn checked_slot(slot: Option<u8>) -> Result<Option<u8>, &'static str> {
+    if slot.is_some_and(|slot| slot > 4) {
+        Err(BAD_SLOT)
+    } else {
+        Ok(slot)
+    }
+}
+
+pub fn clamp_interval(secs: u32) -> u32 {
+    secs.clamp(1, 3600)
+}
+
+pub fn entry_interval(entry: &EntryRecord) -> Duration {
+    Duration::from_secs(u64::from(clamp_interval(entry.interval_secs)))
 }
 
 pub fn next_delay(failures: u32, interval: Duration) -> Duration {
@@ -155,7 +230,8 @@ struct Wake {
 }
 
 /// Keeps the current exit whitelisted for as long as the app runs, whether or not the proxy
-/// is started: po0 every 5 s and ggy every 11 s, fixed (ADR 0014), each on its own thread.
+/// is started. Each po0 entry waits its own `interval_secs` (ADR 0023). Every ggy entry waits
+/// 11 s on one shared lane (ADR 0013). The two kinds use separate threads.
 pub struct Whitelist {
     shared: Arc<Shared>,
     lanes: [Arc<Lane>; 2],
@@ -204,7 +280,13 @@ impl Whitelist {
             let (shared, lane) = (shared.clone(), lane.clone());
             thread::Builder::new()
                 .name(format!("whitelist-{:?}", lane.kind).to_lowercase())
-                .spawn(move || run(&shared, &lane))
+                .spawn(move || {
+                    if lane.kind == WhitelistKind::Po0 {
+                        run_po0(&shared, &lane);
+                    } else {
+                        run(&shared, &lane);
+                    }
+                })
                 .expect("spawn whitelist thread");
         }
         Self { shared, lanes }
@@ -219,12 +301,18 @@ impl Whitelist {
                 .entries
                 .iter()
                 .filter_map(|entry| {
-                    let secret = Secret::new(&entry.value)?;
+                    let secret = describe(entry)?;
                     Some(WhitelistEntry {
                         id: entry.id.clone(),
                         kind: secret.kind,
                         name: entry.name.clone(),
                         label: secret.label(),
+                        slot: secret.slot,
+                        interval_secs: if secret.kind == WhitelistKind::Po0 {
+                            clamp_interval(entry.interval_secs)
+                        } else {
+                            DEFAULT_INTERVAL_SECS
+                        },
                         result: results.get(&entry.id).cloned(),
                     })
                 })
@@ -282,6 +370,14 @@ impl Whitelist {
     }
 }
 
+fn describe(entry: &EntryRecord) -> Option<Secret> {
+    let mut secret = Secret::new(&entry.value)?;
+    if secret.kind == WhitelistKind::Po0 {
+        secret.slot = entry.slot.filter(|slot| *slot <= 4);
+    }
+    Some(secret)
+}
+
 fn entries_of(shared: &Shared, kind: WhitelistKind) -> Option<Vec<(EntryRecord, Secret)>> {
     if !shared.active.load(Ordering::SeqCst) {
         return None;
@@ -294,11 +390,58 @@ fn entries_of(shared: &Shared, kind: WhitelistKind) -> Option<Vec<(EntryRecord, 
         .entries
         .iter()
         .filter_map(|entry| {
-            let secret = Secret::new(&entry.value)?;
+            let secret = describe(entry)?;
             (secret.kind == kind).then(|| (entry.clone(), secret))
         })
         .collect();
     (!entries.is_empty()).then_some(entries)
+}
+
+fn poll_all(shared: &Shared, entries: &[(EntryRecord, Secret)]) -> Vec<client::Polled> {
+    shared.with_route(|route| {
+        if shared.stopped.load(Ordering::SeqCst) {
+            return Vec::new();
+        }
+        let client = Client {
+            transport: &shared.transport,
+            route,
+        };
+        thread::scope(|scope| {
+            let handles: Vec<_> = entries
+                .iter()
+                .map(|(_, secret)| scope.spawn(|| client.poll(secret)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().expect("whitelist request thread"))
+                .collect()
+        })
+    })
+}
+
+fn store_round(
+    shared: &Shared,
+    lane: &Lane,
+    entries: &[(EntryRecord, Secret)],
+    polled: &[client::Polled],
+    signatures: &mut HashMap<String, String>,
+) {
+    let current = entries_of(shared, lane.kind).unwrap_or_default();
+    {
+        let mut results = lock(&shared.results);
+        let mut changed = false;
+        for ((entry, secret), polled) in entries.iter().zip(polled) {
+            if current.iter().any(|(still, _)| still.id == entry.id) {
+                let previous = results.insert(entry.id.clone(), polled.result.clone());
+                changed |= previous.is_none_or(|previous| !same_outcome(&previous, &polled.result));
+            }
+            log_result(signatures, lane.kind, entry, secret, polled);
+        }
+        if changed {
+            save_results(&shared.results_path, &results);
+        }
+    }
+    (shared.notify)();
 }
 
 fn run(shared: &Shared, lane: &Lane) {
@@ -339,47 +482,87 @@ fn run(shared: &Shared, lane: &Lane) {
         let Some(entries) = entries_of(shared, lane.kind) else {
             continue;
         };
-        let polled: Vec<_> = shared.with_route(|route| {
-            if shared.stopped.load(Ordering::SeqCst) {
-                return Vec::new();
-            }
-            let client = Client {
-                transport: &shared.transport,
-                route,
-            };
-            thread::scope(|scope| {
-                let handles: Vec<_> = entries
-                    .iter()
-                    .map(|(_, secret)| scope.spawn(|| client.poll(secret)))
-                    .collect();
-                handles
-                    .into_iter()
-                    .map(|handle| handle.join().expect("whitelist request thread"))
-                    .collect()
-            })
-        });
+        let polled = poll_all(shared, &entries);
         let failed = polled
             .iter()
             .any(|polled| polled.result.outcome == WhitelistOutcome::Error);
         failures = if failed { failures + 1 } else { 0 };
         due = Instant::now() + next_delay(failures, lane.interval);
-        let current = entries_of(shared, lane.kind).unwrap_or_default();
-        {
-            let mut results = lock(&shared.results);
-            let mut changed = false;
-            for ((entry, secret), polled) in entries.iter().zip(&polled) {
-                if current.iter().any(|(still, _)| still.id == entry.id) {
-                    let previous = results.insert(entry.id.clone(), polled.result.clone());
-                    changed |=
-                        previous.is_none_or(|previous| !same_outcome(&previous, &polled.result));
+        store_round(shared, lane, &entries, &polled, &mut signatures);
+    }
+}
+
+/// Each po0 entry has its own due time and failure count. The lane wakes for the soonest one.
+fn run_po0(shared: &Shared, lane: &Lane) {
+    let mut failures: HashMap<String, u32> = HashMap::new();
+    let mut due: HashMap<String, Instant> = HashMap::new();
+    let mut signatures: HashMap<String, String> = HashMap::new();
+    loop {
+        let ready = {
+            let mut wake = lock(&lane.wake);
+            loop {
+                if shared.stopped.load(Ordering::SeqCst) {
+                    return;
                 }
-                log_result(&mut signatures, lane.kind, entry, secret, polled);
+                if wake.pending {
+                    wake.pending = false;
+                    let reset = std::mem::take(&mut wake.reset_failures);
+                    if let Some(entries) = entries_of(shared, lane.kind) {
+                        let now = Instant::now();
+                        for (entry, _) in &entries {
+                            if reset {
+                                failures.insert(entry.id.clone(), 0);
+                            }
+                            due.insert(entry.id.clone(), now);
+                        }
+                    }
+                }
+                let Some(entries) = entries_of(shared, lane.kind) else {
+                    wake = lane
+                        .signal
+                        .wait(wake)
+                        .unwrap_or_else(PoisonError::into_inner);
+                    continue;
+                };
+                failures.retain(|id, _| entries.iter().any(|(entry, _)| entry.id == *id));
+                due.retain(|id, _| entries.iter().any(|(entry, _)| entry.id == *id));
+                let now = Instant::now();
+                for (entry, _) in &entries {
+                    due.entry(entry.id.clone()).or_insert(now);
+                }
+                let next = due.values().copied().min().unwrap_or(now);
+                if now >= next {
+                    break entries
+                        .into_iter()
+                        .filter(|(entry, _)| due.get(&entry.id).is_some_and(|at| *at <= now))
+                        .collect::<Vec<_>>();
+                }
+                wake = lane
+                    .signal
+                    .wait_timeout(wake, next.saturating_duration_since(now))
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0;
             }
-            if changed {
-                save_results(&shared.results_path, &results);
-            }
+        };
+        if ready.is_empty() {
+            continue;
         }
-        (shared.notify)();
+        let polled = poll_all(shared, &ready);
+        let now = Instant::now();
+        for ((entry, _), polled) in ready.iter().zip(&polled) {
+            let count = failures.get(&entry.id).copied().unwrap_or(0);
+            let next_failures = if polled.result.outcome == WhitelistOutcome::Error {
+                count + 1
+            } else {
+                0
+            };
+            failures.insert(entry.id.clone(), next_failures);
+            due.insert(
+                entry.id.clone(),
+                now + next_delay(next_failures, entry_interval(entry)),
+            );
+        }
+        store_round(shared, lane, &ready, &polled, &mut signatures);
     }
 }
 
@@ -454,11 +637,42 @@ mod tests {
     #[test]
     fn splits_pasted_text() {
         let text = "pgnfw_one@note, pgnfw_two;https://guguyun.com/w?token=g、pgnfw_one\nrubbish";
-        let values: Vec<_> = parse_secrets(text).into_iter().map(|s| s.value).collect();
+        let parsed = parse_secrets(text).unwrap();
+        let values: Vec<_> = parsed.iter().map(|s| s.value.as_str()).collect();
         assert_eq!(
             values,
             ["pgnfw_one", "pgnfw_two", "https://guguyun.com/w?token=g"]
         );
+        assert!(parsed.iter().all(|secret| secret.slot.is_none()));
+    }
+
+    #[test]
+    fn keeps_a_slot_and_rejects_one_outside_0_to_4() {
+        let parsed = parse_secrets("pgnfw_zero@0 pgnfw_four@4 pgnfw_zero@3").unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].value, "pgnfw_zero");
+        assert_eq!(parsed[0].slot, Some(0));
+        assert_eq!(parsed[1].slot, Some(4));
+        assert_eq!(parse_secrets("pgnfw_bad@5"), Err(BAD_SLOT));
+        assert_eq!(parse_secrets("pgnfw_bad@12"), Err(BAD_SLOT));
+        assert_eq!(parse_secrets("pgnfw_bad@00"), Err(BAD_SLOT));
+        let ignored = parse_secrets_ignoring_slots("pgnfw_keep@2 pgnfw_also@9");
+        assert_eq!(ignored.len(), 2);
+        assert!(ignored.iter().all(|secret| secret.slot.is_none()));
+        assert_eq!(ignored[0].value, "pgnfw_keep");
+        assert_eq!(ignored[1].value, "pgnfw_also");
+    }
+
+    #[test]
+    fn po0_interval_stays_between_one_second_and_one_hour() {
+        let entry = EntryRecord::new("a", "", "pgnfw_abc");
+        assert_eq!(entry.interval_secs, DEFAULT_INTERVAL_SECS);
+        assert_eq!(entry_interval(&entry), Duration::from_secs(5));
+        let mut fast = entry.clone();
+        fast.interval_secs = 0;
+        assert_eq!(entry_interval(&fast), Duration::from_secs(1));
+        fast.interval_secs = 10_000;
+        assert_eq!(entry_interval(&fast), Duration::from_secs(3600));
     }
 
     #[test]
@@ -482,11 +696,7 @@ mod tests {
         let whitelist = Whitelist::start(
             WhitelistSettings {
                 enabled: false,
-                entries: vec![EntryRecord {
-                    id: "a".into(),
-                    name: String::new(),
-                    value: "pgnfw_abc".into(),
-                }],
+                entries: vec![EntryRecord::new("a", "", "pgnfw_abc")],
             },
             dir.join("whitelist.json"),
             Box::new(move || {

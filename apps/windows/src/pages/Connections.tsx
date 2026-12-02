@@ -117,7 +117,9 @@ export default function Connections() {
 
   const shown = useMemo(() => {
     const source: any[] = (kind === 'active' ? active?.items : closed) ?? [];
-    const list = source.filter((c) => [c.host, c.destination, c.process, c.rule, c.rulePayload, ...c.chains].some((value) => value && match(value)));
+    const list = source.filter((c) =>
+      [c.host, c.destination, c.process, c.rule, c.rulePayload, ...(c.chains ?? [])].some((value) => value && match(value)),
+    );
     if (kind === 'closed') list.reverse();
     return list.sort((a, b) => (order === 'default' ? b.start - a.start : b[order] - a[order]));
   }, [kind, active, closed, match, order]);

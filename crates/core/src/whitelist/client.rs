@@ -29,8 +29,9 @@ pub struct Polled {
 
 impl Client<'_> {
     /// po0: a read-only query, adding only when the exit is missing, since add claims a FIFO
-    /// slot and evicts the oldest entry (ADR 0004). ggy has no read-only form: its link adds
-    /// the caller's /24 on every GET (ADR 0012).
+    /// slot and evicts the oldest entry (ADR 0004). A pinned entry sends `?slot=N` on that
+    /// add (ADR 0023). ggy has no read-only form: its link adds the caller's /24 on every
+    /// GET (ADR 0012). ggy ignores `slot`.
     pub fn poll(&self, secret: &Secret) -> Polled {
         let url = query_url(secret);
         let status = self.call(secret, Method::Get, &url, 1, POLL_TIMEOUT);
@@ -48,10 +49,13 @@ impl Client<'_> {
 
     pub fn whitelist(&self, secret: &Secret) -> WhitelistResult {
         match secret.kind {
-            WhitelistKind::Po0 => {
-                let url = format!("{}/add", po0_url(&secret.value));
-                self.call(secret, Method::Post, &url, ATTEMPTS, REQUEST_TIMEOUT)
-            }
+            WhitelistKind::Po0 => self.call(
+                secret,
+                Method::Post,
+                &add_url(secret),
+                ATTEMPTS,
+                REQUEST_TIMEOUT,
+            ),
             WhitelistKind::Ggy => self.call(
                 secret,
                 Method::Get,
@@ -110,6 +114,18 @@ fn po0_url(token: &str) -> String {
     format!("{PO0_API}/{}", encode_component(token))
 }
 
+fn add_url(secret: &Secret) -> String {
+    let url = format!("{}/add", po0_url(&secret.value));
+    match secret.slot {
+        Some(slot) => format!("{url}?slot={slot}"),
+        None => url,
+    }
+}
+
+fn pinned_elsewhere(body: &str) -> bool {
+    body.to_ascii_lowercase().contains("pinned to another slot")
+}
+
 /// The API occasionally answers a bare 400 "Error" or a 5xx that succeeds a few seconds later;
 /// a JSON error body (an invalid token) is final. Retrying add is safe: a listed exit is idempotent.
 fn is_transient(response: &Response) -> bool {
@@ -160,6 +176,23 @@ pub fn parse(secret: &Secret, response: &Response) -> WhitelistResult {
 
 fn parse_po0(secret: &Secret, response: &Response) -> WhitelistResult {
     let status = response.status;
+    if status == 403 && pinned_elsewhere(&response.body) {
+        let data = decode_map(&response.body);
+        let current = data.as_ref().and_then(|data| text(data.get("currentIp")));
+        let message = data
+            .as_ref()
+            .and_then(|data| {
+                ["message", "msg", "error"]
+                    .iter()
+                    .find_map(|name| text(data.get(*name)))
+            })
+            .unwrap_or_else(|| snippet(&response.body));
+        return result(
+            WhitelistOutcome::Applied,
+            current,
+            Some(secret.redact(&message)),
+        );
+    }
     let Some(data) = decode_map(&response.body) else {
         let message = format!("HTTP {status}: {}", snippet(&response.body));
         return result(WhitelistOutcome::Error, None, Some(secret.redact(&message)));
@@ -292,6 +325,44 @@ mod tests {
         assert_eq!(
             parse(&po0(), &reply(200, disabled)).outcome,
             WhitelistOutcome::Disabled
+        );
+    }
+
+    #[test]
+    fn po0_add_url_carries_a_slot() {
+        let mut secret = po0();
+        assert_eq!(
+            add_url(&secret),
+            "https://124.221.69.228/api/firewall/pgnfw_abcdefghijklmnop/add"
+        );
+        secret.slot = Some(0);
+        assert_eq!(
+            add_url(&secret),
+            "https://124.221.69.228/api/firewall/pgnfw_abcdefghijklmnop/add?slot=0"
+        );
+        secret.slot = Some(4);
+        assert!(add_url(&secret).ends_with("?slot=4"));
+    }
+
+    #[test]
+    fn a_pin_conflict_counts_as_whitelisted() {
+        let body = r#"{"message":"IP is already pinned to another slot","currentIp":"1.2.3.4"}"#;
+        let parsed = parse(&po0(), &reply(403, body));
+        assert_eq!(parsed.outcome, WhitelistOutcome::Applied);
+        assert_eq!(parsed.ip.as_deref(), Some("1.2.3.4"));
+        let upper = r#"{"message":"Pinned To Another Slot"}"#;
+        assert_eq!(
+            parse(&po0(), &reply(403, upper)).outcome,
+            WhitelistOutcome::Applied
+        );
+        let plain = "IP is already pinned to another slot";
+        assert_eq!(
+            parse(&po0(), &reply(403, plain)).outcome,
+            WhitelistOutcome::Applied
+        );
+        assert_eq!(
+            parse(&po0(), &reply(403, r#"{"message":"invalid token"}"#)).outcome,
+            WhitelistOutcome::Rejected
         );
     }
 

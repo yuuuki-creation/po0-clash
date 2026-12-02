@@ -10,6 +10,7 @@ mod legacy;
 mod licenses;
 mod links;
 mod logfile;
+mod match_rule;
 mod model;
 mod network;
 mod offline;
@@ -1914,6 +1915,19 @@ impl Core {
         ))
     }
 
+    /// Which rule and exit the running engine would use. This does not open a connection to the target.
+    pub fn match_rule(&self, input: String) -> Result<RuleMatch> {
+        let target = match_rule::parse_match_target(&input)?;
+        let session = self
+            .engine
+            .session()
+            .ok_or_else(|| CoreError::Engine("the engine is not running".into()))?;
+        let range = self
+            .store
+            .read(|state| state.options.dns.fake_ip_range.clone());
+        match_rule::query(session.controller(), &target, &range)
+    }
+
     fn mihomo_home(&self) -> PathBuf {
         self.engine.session().map_or_else(
             || self.paths.home_for(lock(&self.mihomo_path).as_deref()),
@@ -1972,11 +1986,22 @@ impl Core {
         })
     }
 
-    pub fn add_whitelist_entries(&self, text: String, name: String) -> Result<Vec<WhitelistEntry>> {
-        let secrets = whitelist::parse_secrets(&text);
+    pub fn add_whitelist_entries(
+        &self,
+        text: String,
+        name: String,
+        slot: Option<u8>,
+        interval_secs: u32,
+    ) -> Result<Vec<WhitelistEntry>> {
+        let slot =
+            whitelist::checked_slot(slot).map_err(|message| CoreError::Invalid(message.into()))?;
+        let secrets = whitelist::parse_secrets(&text)
+            .map_err(|message| CoreError::Invalid(message.into()))?;
         if secrets.is_empty() {
             return Err(CoreError::Invalid("no po0 token or ggy link found".into()));
         }
+        let name = name.trim().to_owned();
+        let interval = whitelist::clamp_interval(interval_secs);
         let ids = self.update_whitelist(|w| {
             let mut ids = Vec::new();
             for secret in secrets {
@@ -1984,10 +2009,15 @@ impl Core {
                     continue;
                 }
                 let id = util::random_id();
+                let po0 = secret.kind == WhitelistKind::Po0;
                 w.entries.push(EntryRecord {
-                    id: id.clone(),
-                    name: name.trim().to_owned(),
-                    value: secret.value,
+                    slot: if po0 { secret.slot.or(slot) } else { None },
+                    interval_secs: if po0 {
+                        interval
+                    } else {
+                        whitelist::DEFAULT_INTERVAL_SECS
+                    },
+                    ..EntryRecord::new(id.clone(), name.clone(), secret.value)
                 });
                 ids.push(id);
             }
@@ -2000,6 +2030,36 @@ impl Core {
             .into_iter()
             .filter(|entry| ids.contains(&entry.id))
             .collect())
+    }
+
+    pub fn update_whitelist_entry(
+        &self,
+        id: String,
+        name: String,
+        slot: Option<u8>,
+        interval_secs: u32,
+    ) -> Result<()> {
+        let slot =
+            whitelist::checked_slot(slot).map_err(|message| CoreError::Invalid(message.into()))?;
+        let interval = whitelist::clamp_interval(interval_secs);
+        let name = name.trim().to_owned();
+        self.update_whitelist(|w| {
+            let entry = w
+                .entries
+                .iter_mut()
+                .find(|entry| entry.id == id)
+                .ok_or_else(|| CoreError::Invalid("no such whitelist entry".into()))?;
+            entry.name = name;
+            if whitelist::Secret::new(&entry.value)
+                .is_some_and(|secret| secret.kind == WhitelistKind::Po0)
+            {
+                entry.slot = slot;
+                entry.interval_secs = interval;
+            } else {
+                entry.slot = None;
+            }
+            Ok(())
+        })
     }
 
     pub fn remove_whitelist_entry(&self, id: String) -> Result<()> {
@@ -2315,13 +2375,13 @@ fn import_legacy(store: &Store, paths: &Paths, options: &CoreOptions) {
     }
     let mut entries: Vec<EntryRecord> = Vec::new();
     for (name, text) in &legacy.entries {
-        for secret in whitelist::parse_secrets(text) {
+        for secret in whitelist::parse_secrets_ignoring_slots(text) {
             if !entries.iter().any(|entry| entry.value == secret.value) {
-                entries.push(EntryRecord {
-                    id: util::random_id(),
-                    name: name.clone(),
-                    value: secret.value,
-                });
+                entries.push(EntryRecord::new(
+                    util::random_id(),
+                    name.clone(),
+                    secret.value,
+                ));
             }
         }
     }

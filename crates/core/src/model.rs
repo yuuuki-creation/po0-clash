@@ -186,6 +186,10 @@ pub struct WhitelistEntry {
     pub name: String,
     /// The first characters of the secret; the only part of it ever shown or logged.
     pub label: String,
+    /// Pinned po0 slot, 0 to 4. Empty for FIFO and for every ggy entry.
+    pub slot: Option<u8>,
+    /// Seconds between po0 checks. ggy reports the default. The scheduler does not use it.
+    pub interval_secs: u32,
     pub result: Option<WhitelistResult>,
 }
 
@@ -252,10 +256,13 @@ pub struct TrafficOverview {
     pub request_count: u32,
 }
 
+/// Desktop wire format matches Clash Verge Rev / mihomo: `type` + `payload`, plus our `at` timestamp.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LogEntry {
+    #[serde(rename = "type")]
     pub level: crate::options::LogLevel,
+    #[serde(rename = "payload")]
     pub message: String,
     pub at: i64,
 }
@@ -280,12 +287,40 @@ pub struct Provider {
     pub usage: Option<Usage>,
 }
 
+/// Desktop wire format matches Clash Verge Rev / mihomo: `type` + `payload` + `proxy`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Rule {
+    #[serde(rename = "type")]
     pub kind: String,
     pub payload: String,
     pub proxy: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DnsAnswer {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub record_type: String,
+    pub data: String,
+    pub fake_ip: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleMatch {
+    pub host: String,
+    pub destination_ip: String,
+    pub resolved: bool,
+    pub rule_index: i32,
+    pub rule_type: String,
+    pub rule_payload: String,
+    pub proxy: String,
+    pub chains: Vec<String>,
+    pub mode: String,
+    pub match_fallback: bool,
+    pub dns_answers: Option<Vec<DnsAnswer>>,
 }
 
 /// The address other devices on the LAN reach this one at, and the interface it is on when the OS names it.

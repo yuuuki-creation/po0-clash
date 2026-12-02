@@ -149,13 +149,13 @@ pub fn read(
 fn whitelist_of(enabled: bool, tokens: &[(String, String)]) -> WhitelistSettings {
     let mut entries: Vec<EntryRecord> = Vec::new();
     for (name, text) in tokens {
-        for secret in whitelist::parse_secrets(text) {
+        for secret in whitelist::parse_secrets_ignoring_slots(text) {
             if !entries.iter().any(|entry| entry.value == secret.value) {
-                entries.push(EntryRecord {
-                    id: util::random_id(),
-                    name: name.clone(),
-                    value: secret.value,
-                });
+                entries.push(EntryRecord::new(
+                    util::random_id(),
+                    name.clone(),
+                    secret.value,
+                ));
             }
         }
     }

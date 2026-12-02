@@ -65,6 +65,7 @@ fun NativeBuild.rustSources() {
 val mihomo = tasks.register<NativeBuild>("buildMihomo") {
     sources.from(fileTree(repoRoot.resolve("mihomo/android")) { include("*.go", "go.mod", "go.sum", "build.sh") })
     sources.from(fileTree(repoRoot.resolve("mihomo/upstream")) { include("**/*.go", "go.mod", "go.sum") })
+    sources.from(fileTree(repoRoot.resolve("mihomo/patches")) { include("*.patch", "apply.sh") })
     workDir.set(repoRoot)
     useAgpNdk()
     commands.set(abis.map { "bash mihomo/android/build.sh $it {out} $minApi" })

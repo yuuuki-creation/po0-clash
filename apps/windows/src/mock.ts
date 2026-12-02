@@ -135,9 +135,9 @@ const status: any = { engine: { state: 'running' }, mode: 'rule', routeMode: 'sy
 let whitelist = {
   enabled: true,
   entries: [
-    { id: 'w1', kind: 'po0', name: 'Home line', label: 'a1b2…9f', result: { outcome: 'applied', ip: '203.0.113.7', message: null, at: now() - 12 } },
-    { id: 'w2', kind: 'ggy', name: 'Office', label: 'ggy.example/…/x7', result: { outcome: 'error', ip: null, message: 'HTTP 502 from upstream', at: now() - 40 } },
-    { id: 'w3', kind: 'po0', name: '', label: 'c3d4…1a', result: null },
+    { id: 'w1', kind: 'po0', name: 'Home line', label: 'a1b2…9f', slot: 0, intervalSecs: 5, result: { outcome: 'applied', ip: '203.0.113.7', message: null, at: now() - 12 } },
+    { id: 'w2', kind: 'ggy', name: 'Office', label: 'ggy.example/…/x7', slot: null, intervalSecs: 5, result: { outcome: 'error', ip: null, message: 'HTTP 502 from upstream', at: now() - 40 } },
+    { id: 'w3', kind: 'po0', name: '', label: 'c3d4…1a', slot: null, intervalSecs: 30, result: null },
   ],
 };
 
@@ -160,8 +160,8 @@ const connection = (i: number) => ({
 });
 let requests = Array.from({ length: 120 }, (_, i) => connection(i));
 let logs = Array.from({ length: 80 }, (_, i) => ({
-  level: ['info', 'info', 'warning', 'debug', 'error'][i % 5],
-  message: `[TCP] 127.0.0.1:${50000 + i} --> ${hosts[i % hosts.length]}:443 match ${connection(i).rule}(${connection(i).rulePayload}) using ${connection(i).chains.at(-1)}`,
+  type: ['info', 'info', 'warning', 'debug', 'error'][i % 5],
+  payload: `[TCP] 127.0.0.1:${50000 + i} --> ${hosts[i % hosts.length]}:443 match ${connection(i).rule}(${connection(i).rulePayload}) using ${connection(i).chains.at(-1)}`,
   at: now() - i * 3,
 }));
 let shareNodes = nodes.slice(0, 6).map(({ name, kind }) => ({ name, kind }));
@@ -206,7 +206,7 @@ const commands: Record<string, (args: any) => unknown> = {
   clear_requests: () => void (requests = []),
   logs: () => logs,
   clear_logs: () => void (logs = []),
-  add_test_logs: () => void logs.unshift({ level: 'warning', message: 'test log entry', at: now() }),
+  add_test_logs: () => void logs.unshift({ type: 'warning', payload: 'test log entry', at: now() }),
   async exit_ip() {
     await pause(500);
     return running() ? { ip: '203.0.113.7', country: 'JP' } : { ip: '198.51.100.24', country: 'CN' };
@@ -286,14 +286,41 @@ const commands: Record<string, (args: any) => unknown> = {
     whitelist = { ...whitelist, enabled };
     emit('whitelist');
   },
-  add_whitelist_entries({ text, name }) {
+  add_whitelist_entries({ text, name, slot, intervalSecs }) {
     const lines = text.split('\n').filter((line: string) => line.trim());
     whitelist = {
       ...whitelist,
-      entries: [...whitelist.entries, ...lines.map((line: string, i: number) => ({ id: `w${Date.now()}${i}`, kind: line.startsWith('http') ? 'ggy' : 'po0', name: name ?? '', label: `${line.slice(0, 4)}…`, result: null }))],
+      entries: [
+        ...whitelist.entries,
+        ...lines.map((line: string, i: number) => {
+          const ggy = line.startsWith('http');
+          const pasted = line.trim().match(/@([0-4])$/)?.[1];
+          const pinned = ggy ? null : pasted != null ? Number(pasted) : slot == null ? null : Number(slot);
+          return {
+            id: `w${Date.now()}${i}`,
+            kind: ggy ? 'ggy' : 'po0',
+            name: name ?? '',
+            label: `${line.slice(0, 12)}…`,
+            slot: pinned,
+            intervalSecs: ggy ? 5 : (intervalSecs ?? 5),
+            result: null,
+          };
+        }),
+      ],
     };
     emit('whitelist');
     return lines.length;
+  },
+  update_whitelist_entry({ id, name, slot, intervalSecs }) {
+    whitelist = {
+      ...whitelist,
+      entries: whitelist.entries.map((entry) => {
+        if (entry.id !== id) return entry;
+        if (entry.kind === 'ggy') return { ...entry, name, slot: null };
+        return { ...entry, name, slot: slot ?? null, intervalSecs: intervalSecs ?? entry.intervalSecs };
+      }),
+    };
+    emit('whitelist');
   },
   remove_whitelist_entry({ id }) {
     whitelist = { ...whitelist, entries: whitelist.entries.filter((e) => e.id !== id) };
@@ -316,10 +343,30 @@ const commands: Record<string, (args: any) => unknown> = {
   update_provider: () => pause(800),
   rules: () =>
     Array.from({ length: 400 }, (_, i) => ({
-      kind: ['DOMAIN-SUFFIX', 'DOMAIN-KEYWORD', 'GEOSITE', 'GEOIP', 'RULE-SET', 'IP-CIDR'][i % 6],
+      type: ['DomainSuffix', 'DomainKeyword', 'GeoSite', 'GeoIP', 'RuleSet', 'IPCIDR'][i % 6],
       payload: ['google.com', 'github', 'cn', 'CN', 'reject-list', '10.0.0.0/8'][i % 6] + (i > 5 ? `-${i}` : ''),
       proxy: ['Proxy', 'Proxy', 'DIRECT', 'DIRECT', 'REJECT', 'DIRECT'][i % 6],
-    })).concat([{ kind: 'MATCH', payload: '', proxy: 'Final' }]),
+    })).concat([{ type: 'Match', payload: '', proxy: 'Final' }]),
+  match_rule({ input }) {
+    const raw = String(input ?? '').trim();
+    if (!raw) throw 'enter a domain, IP, or URL';
+    return {
+      host: raw,
+      destinationIp: '198.18.0.2',
+      resolved: true,
+      ruleIndex: 0,
+      ruleType: 'DomainSuffix',
+      rulePayload: 'google.com',
+      proxy: 'Proxy',
+      chains: ['Tokyo 01', 'Proxy'],
+      mode: 'rule',
+      matchFallback: false,
+      dnsAnswers: [
+        { name: 'example.com.', type: 'A', data: '198.18.0.2', fakeIp: true },
+        { name: 'example.com.', type: 'AAAA', data: '2001:db8::1', fakeIp: false },
+      ],
+    };
+  },
   geo_files: () => [
     { name: 'geoip.metadb', size: 8.2e6, modified: now() - 86400 * 4 },
     { name: 'geosite.dat', size: 4.1e6, modified: now() - 86400 * 4 },

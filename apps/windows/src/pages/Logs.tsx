@@ -13,6 +13,16 @@ import { pageContentStyle, selectSx, toolbarSx, VirtualList } from './activity/V
 
 const LEVELS = ['all', 'debug', 'info', 'warning', 'error'];
 
+/** Normalize mihomo / Verge short forms (`warn` / `err`) to our i18n keys. */
+const levelOf = (entry: any) => {
+  const raw = String(entry?.type ?? entry?.level ?? '').toLowerCase();
+  if (raw === 'warn') return 'warning';
+  if (raw === 'err') return 'error';
+  return raw;
+};
+
+const payloadOf = (entry: any) => String(entry?.payload ?? entry?.message ?? '');
+
 const view = proxy({ level: 'all', search: emptySearch(), paused: false });
 
 const Item = styled('div')(({ theme: { palette } }) => ({
@@ -23,22 +33,23 @@ const Item = styled('div')(({ theme: { palette } }) => ({
   fontSize: '0.875rem',
   '& .time': { color: palette.text.secondary },
   '& .type': { marginLeft: 8, textTransform: 'uppercase', fontWeight: 600 },
-  '& .type[data-type="error"]': { color: palette.error.main },
-  '& .type[data-type="warning"]': { color: palette.warning.main },
-  '& .type[data-type="info"]': { color: palette.info.main },
+  '& .type[data-type="error"], & .type[data-type="err"]': { color: palette.error.main },
+  '& .type[data-type="warning"], & .type[data-type="warn"]': { color: palette.warning.main },
+  '& .type[data-type="info"], & .type[data-type="inf"]': { color: palette.info.main },
   '& .data': { color: palette.text.primary, overflowWrap: 'anywhere' },
 }));
 
 function LogItem({ entry }: { entry: any }) {
+  const level = levelOf(entry);
   return (
     <Item className="selectable">
       <div>
         <span className="time">{formatTime(entry.at)}</span>
-        <span className="type" data-type={entry.level}>
-          {t(`level.${entry.level}`)}
+        <span className="type" data-type={level}>
+          {t(`level.${level}`)}
         </span>
       </div>
-      <div className="data">{entry.message}</div>
+      <div className="data">{payloadOf(entry)}</div>
     </Item>
   );
 }
@@ -53,7 +64,12 @@ export default function Logs() {
   usePoll(load, !paused);
 
   const shown = useMemo(
-    () => logs.filter((entry) => (level === 'all' || entry.level === level) && match(entry.message)),
+    () =>
+      logs.filter((entry) => {
+        const entryLevel = levelOf(entry);
+        const text = `${formatTime(entry.at)} ${entryLevel} ${payloadOf(entry)}`;
+        return (level === 'all' || entryLevel === level) && match(text);
+      }),
     [logs, level, match],
   );
 

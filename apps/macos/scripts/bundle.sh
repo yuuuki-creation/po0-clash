@@ -68,6 +68,7 @@ build_core() {
 build_mihomo() {
   local src="$root/mihomo/upstream" outs=() arch out
   [[ -f "$src/go.mod" ]] || git -C "$root" submodule update --init --depth 1 mihomo/upstream
+  bash "$root/mihomo/patches/apply.sh" "$src"
   local tag
   tag="$(git -C "$src" describe --tags --always 2>/dev/null || echo unknown)"
   for arch in $archs; do

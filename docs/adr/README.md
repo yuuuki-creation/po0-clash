@@ -24,7 +24,7 @@
 | [0004](0004-per-second-read-only-polling.md) | 每秒只读轮询白名单 | 已采纳，固定槽位部分已取代（见 0007） |
 | [0005](0005-token-list-and-poll-interval.md) | token 列表与可调刷新间隔 | 已采纳，固定槽位部分已取代（见 0007） |
 | [0006](0006-standalone-app-identity.md) | po0-clash 作为独立应用发布 | 已采纳 |
-| [0007](0007-remove-fixed-slots.md) | 去掉固定槽位 | 已采纳 |
+| [0007](0007-remove-fixed-slots.md) | 去掉固定槽位 | 已取代（见 0023） |
 | [0008](0008-material3-on-every-platform.md) | 三端统一使用 Material 3 | 已取代（见 0009） |
 | [0009](0009-frosted-glass-ui.md) | 磨砂玻璃界面与新的操作结构 | 已采纳，视觉部分已取代（见 0010） |
 | [0010](0010-liquid-glass.md) | 改为苹果液态玻璃风格 | 已取代（见 0016） |
@@ -40,3 +40,5 @@
 | [0020](0020-native-feature-parity.md) | 原生版功能对齐 FlClash | 已采纳，默认强调色由 0021 修改 |
 | [0021](0021-native-ui-traditional.md) | 原生版界面改为传统的平台风格，暖灰配色 | 已取代（见 0022） |
 | [0022](0022-verge-rev-and-flclash-ui.md) | 桌面端界面改用 Clash Verge Rev 的样式，Android 改用 FlClash 的样式 | 已采纳 |
+| [0023](0023-whitelist-slots-and-intervals.md) | 原生版恢复固定槽位，po0 间隔改到每条 | 已采纳 |
+| [0024](0024-rule-match-preview.md) | 规则匹配走 mihomo 自己的匹配 | 已采纳 |

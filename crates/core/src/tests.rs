@@ -154,19 +154,25 @@ fn whitelist_entries_persist() {
         .add_whitelist_entries(
             "pgnfw_abcdefghijkl https://guguyun.com/w?token=xyz".into(),
             " home ".into(),
+            None,
+            5,
         )
         .unwrap();
     assert_eq!(added.len(), 2);
     assert_eq!(added[0].name, "home");
     assert_eq!(added[0].kind, WhitelistKind::Po0);
+    assert_eq!(added[0].slot, None);
+    assert_eq!(added[0].interval_secs, 5);
     assert_eq!(added[1].kind, WhitelistKind::Ggy);
+    assert_eq!(added[1].slot, None);
+    assert_eq!(added[1].interval_secs, 5);
     assert!(
-        core.add_whitelist_entries("pgnfw_abcdefghijkl".into(), String::new())
+        core.add_whitelist_entries("pgnfw_abcdefghijkl".into(), String::new(), None, 5)
             .unwrap()
             .is_empty()
     );
     assert!(
-        core.add_whitelist_entries("nope".into(), String::new())
+        core.add_whitelist_entries("nope".into(), String::new(), None, 5)
             .is_err()
     );
     core.remove_whitelist_entry(added[1].id.clone()).unwrap();
@@ -182,10 +188,64 @@ fn whitelist_entries_persist() {
 }
 
 #[test]
+fn whitelist_slot_and_interval_round_trip() {
+    let dir = temp_dir();
+    let core = Core::new(options(&dir)).unwrap();
+    let pinned = core
+        .add_whitelist_entries("pgnfw_slotvalue01@0".into(), "line".into(), Some(3), 5)
+        .unwrap();
+    assert_eq!(pinned[0].slot, Some(0));
+    assert_eq!(pinned[0].interval_secs, 5);
+    let id = pinned[0].id.clone();
+    core.update_whitelist_entry(id.clone(), " renamed ".into(), Some(4), 120)
+        .unwrap();
+    let updated = core.whitelist().entries.into_iter().next().unwrap();
+    assert_eq!(updated.name, "renamed");
+    assert_eq!(updated.slot, Some(4));
+    assert_eq!(updated.interval_secs, 120);
+    let fifo = core
+        .add_whitelist_entries("pgnfw_slotvalue02".into(), String::new(), Some(2), 0)
+        .unwrap();
+    assert_eq!(fifo[0].slot, Some(2));
+    assert_eq!(fifo[0].interval_secs, 1);
+    let ggy = core
+        .add_whitelist_entries(
+            "https://guguyun.com/w?token=slotggy".into(),
+            String::new(),
+            Some(1),
+            30,
+        )
+        .unwrap();
+    assert_eq!(ggy[0].slot, None);
+    assert_eq!(ggy[0].interval_secs, 5);
+    core.update_whitelist_entry(ggy[0].id.clone(), "ggy".into(), Some(4), 90)
+        .unwrap();
+    let ggy = core
+        .whitelist()
+        .entries
+        .into_iter()
+        .find(|entry| entry.kind == WhitelistKind::Ggy)
+        .unwrap();
+    assert_eq!(ggy.name, "ggy");
+    assert_eq!(ggy.slot, None);
+    assert_eq!(ggy.interval_secs, 5);
+    assert!(
+        core.add_whitelist_entries("pgnfw_slotvalue03@9".into(), String::new(), None, 5)
+            .is_err()
+    );
+    assert!(
+        core.update_whitelist_entry(id, "line".into(), Some(8), 5)
+            .is_err()
+    );
+    core.shutdown();
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn imports_the_flutter_app_once() {
     let dir = temp_dir();
     let prefs = dir.join("shared_preferences.json");
-    let config = r#"{"po0FirewallProps":{"enable":true,"tokenEntries":[{"token":"pgnfw_legacy1","name":"old"}]}}"#;
+    let config = r#"{"po0FirewallProps":{"enable":true,"tokenEntries":[{"token":"pgnfw_legacy1@2","name":"old"}]}}"#;
     fs::write(&prefs, json!({ "flutter.config": config }).to_string()).unwrap();
     let mut opts = options(&dir);
     opts.legacy_prefs = Some(prefs.clone());
@@ -193,6 +253,9 @@ fn imports_the_flutter_app_once() {
     let state = core.whitelist();
     assert!(state.enabled);
     assert_eq!(state.entries[0].name, "old");
+    assert_eq!(state.entries[0].slot, None);
+    assert_eq!(state.entries[0].interval_secs, 5);
+    assert!(!state.entries[0].label.contains('@'));
     core.set_whitelist_enabled(false).unwrap();
     core.shutdown();
     let again = Core::new(opts).unwrap();
@@ -276,7 +339,7 @@ fn an_existing_native_install_recovers_skipped_local_profiles_once() {
         .unwrap()
         .profile;
     core.set_mode(Mode::Global).unwrap();
-    core.add_whitelist_entries("pgnfw_kept".into(), "kept".into())
+    core.add_whitelist_entries("pgnfw_kept".into(), "kept".into(), None, 5)
         .unwrap();
     core.shutdown();
     drop(core);
@@ -520,7 +583,7 @@ fn engine_provider_nodes_remain_available_offline_with_the_same_filters() {
 fn diagnostics_never_contain_secrets() {
     let dir = temp_dir();
     let core = Core::new(options(&dir)).unwrap();
-    core.add_whitelist_entries("pgnfw_topsecretvalue123".into(), String::new())
+    core.add_whitelist_entries("pgnfw_topsecretvalue123".into(), String::new(), None, 5)
         .unwrap();
     logfile::info("request for pgnfw_topsecretvalue123 failed");
     let out = dir.join("diag.txt");
@@ -567,7 +630,7 @@ fn settings_and_whitelist_results_survive_a_restart() {
         "written on first run"
     );
     let entry = core
-        .add_whitelist_entries("pgnfw_persisted01".into(), String::new())
+        .add_whitelist_entries("pgnfw_persisted01".into(), String::new(), None, 5)
         .unwrap()
         .remove(0);
     core.shutdown();

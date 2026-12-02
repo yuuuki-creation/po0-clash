@@ -373,6 +373,26 @@ mod tests {
     }
 
     #[test]
+    fn reads_mihomo_log_lines() {
+        let info = json!({ "type": "info", "payload": "[TCP] match Match using Proxy" });
+        let warn = json!({ "type": "warn", "payload": "short form" });
+        let entry = |value: &Value| LogEntry {
+            level: text(value, "type")
+                .and_then(LogLevel::parse)
+                .unwrap_or(LogLevel::Info),
+            message: text(value, "payload").unwrap_or_default().to_owned(),
+            at: 0,
+        };
+        assert_eq!(entry(&info).level, LogLevel::Info);
+        assert_eq!(entry(&info).message, "[TCP] match Match using Proxy");
+        assert_eq!(entry(&warn).level, LogLevel::Warning);
+        assert_eq!(
+            serde_json::to_value(entry(&info)).unwrap(),
+            json!({ "type": "info", "payload": "[TCP] match Match using Proxy", "at": 0 })
+        );
+    }
+
+    #[test]
     fn counts_only_proxied_growth() {
         let connection = |id: &str, chain: &str, upload, download| Connection {
             id: id.into(),

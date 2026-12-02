@@ -35,6 +35,8 @@ jobs:
       - run: cargo clippy -p po0-core -p po0-ffi --all-targets -- -D warnings
       - run: cargo test -p po0-core -p po0-ffi
       - run: python3 tool/native_licenses.py --check
+      - name: Patch mihomo
+        run: bash mihomo/patches/apply.sh mihomo/upstream
       - name: Build mihomo
         working-directory: mihomo/upstream
         run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -tags with_gvisor -o "$RUNNER_TEMP/mihomo" .

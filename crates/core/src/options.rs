@@ -10,8 +10,8 @@ pub const DEFAULT_MIXED_PORT: u16 = 7894;
 #[serde(rename_all = "camelCase")]
 pub enum LogLevel {
     Debug,
-    Info,
     #[default]
+    Info,
     Warning,
     Error,
     Silent,
@@ -28,16 +28,16 @@ impl LogLevel {
         }
     }
 
+    /// Accepts mihomo's stream names (`warning`) and the short forms Clash Verge Rev filters with (`warn` / `err`).
     pub fn parse(text: &str) -> Option<Self> {
-        [
-            Self::Debug,
-            Self::Info,
-            Self::Warning,
-            Self::Error,
-            Self::Silent,
-        ]
-        .into_iter()
-        .find(|level| level.as_str() == text)
+        match text {
+            "debug" => Some(Self::Debug),
+            "info" => Some(Self::Info),
+            "warning" | "warn" => Some(Self::Warning),
+            "error" | "err" => Some(Self::Error),
+            "silent" => Some(Self::Silent),
+            _ => None,
+        }
     }
 }
 
@@ -220,7 +220,7 @@ impl Default for EngineOptions {
             http_port: 0,
             allow_lan: false,
             authentication: Vec::new(),
-            log_level: LogLevel::Warning,
+            log_level: LogLevel::Info,
             ipv6: false,
             unified_delay: true,
             tcp_concurrent: true,

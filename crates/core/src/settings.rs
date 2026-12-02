@@ -73,12 +73,34 @@ pub struct WhitelistSettings {
     pub entries: Vec<EntryRecord>,
 }
 
+fn default_interval_secs() -> u32 {
+    5
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryRecord {
     pub id: String,
     pub name: String,
     pub value: String,
+    /// Pinned po0 slot, 0 to 4. Empty means the FIFO area. ggy leaves this empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<u8>,
+    /// Seconds between po0 checks. ggy ignores it and stays on the 11 second lane.
+    #[serde(default = "default_interval_secs")]
+    pub interval_secs: u32,
+}
+
+impl EntryRecord {
+    pub fn new(id: impl Into<String>, name: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            value: value.into(),
+            slot: None,
+            interval_secs: default_interval_secs(),
+        }
+    }
 }
 
 impl Settings {
@@ -173,11 +195,9 @@ mod tests {
         store
             .update(|s| {
                 s.mode = Mode::Global;
-                s.whitelist.entries.push(EntryRecord {
-                    id: "a".into(),
-                    name: "n".into(),
-                    value: "pgnfw_x".into(),
-                });
+                s.whitelist
+                    .entries
+                    .push(EntryRecord::new("a", "n", "pgnfw_x"));
                 Ok(())
             })
             .unwrap();
@@ -198,5 +218,24 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(store.get().mode, Mode::Rule);
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn an_entry_without_slot_or_interval_defaults() {
+        let entry: EntryRecord =
+            serde_json::from_str(r#"{"id":"a","name":"n","value":"pgnfw_x"}"#).unwrap();
+        assert_eq!(entry.slot, None);
+        assert_eq!(entry.interval_secs, 5);
+        let stored = EntryRecord {
+            slot: Some(3),
+            interval_secs: 90,
+            ..entry
+        };
+        let json = serde_json::to_value(&stored).unwrap();
+        assert_eq!(json["slot"], 3);
+        assert_eq!(json["intervalSecs"], 90);
+        let plain = serde_json::to_value(EntryRecord::new("a", "n", "pgnfw_x")).unwrap();
+        assert!(plain.get("slot").is_none());
+        assert_eq!(plain["intervalSecs"], 5);
     }
 }

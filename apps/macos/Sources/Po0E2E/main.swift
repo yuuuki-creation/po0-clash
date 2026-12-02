@@ -129,7 +129,10 @@ func run() throws {
     }
     // One round of real requests so the screenshots show results; the demo secrets are invalid and get rejected.
     let entries = try core.addWhitelistEntries(
-        text: "pgnfw_demo0000000000000000\nhttps://guguyun.com/whitelist?token=demo0000000000", name: "Demo"
+        text: "pgnfw_demo0000000000000000\nhttps://guguyun.com/whitelist?token=demo0000000000",
+        name: "Demo",
+        slot: nil,
+        intervalSecs: 5
     )
     try check(entries.map(\.kind) == [.po0, .ggy], "whitelist entries were not parsed")
     try core.setWhitelistEnabled(enabled: true)

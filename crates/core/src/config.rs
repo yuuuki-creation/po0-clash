@@ -860,7 +860,7 @@ rules:
     fn defaults_keep_the_engine_private() {
         let config = render_with(SUBSCRIPTION, params(Platform::MacOs, RouteMode::Tun, None));
         assert_eq!(config["bind-address"], key(LOOPBACK));
-        assert_eq!(config["log-level"], key("warning"));
+        assert_eq!(config["log-level"], key("info"));
         assert_eq!(config["find-process-mode"], key("strict"));
         assert_eq!(config["tun"]["stack"], key("mixed"));
         assert!(config.get("authentication").is_none());

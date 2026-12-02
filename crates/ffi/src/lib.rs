@@ -165,6 +165,48 @@ mirror_record!(Rule {
     proxy: String,
 });
 
+mirror_record!(DnsAnswer {
+    name: String,
+    record_type: String,
+    data: String,
+    fake_ip: bool,
+});
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RuleMatch {
+    pub host: String,
+    pub destination_ip: String,
+    pub resolved: bool,
+    pub rule_index: i32,
+    pub rule_type: String,
+    pub rule_payload: String,
+    pub proxy: String,
+    pub chains: Vec<String>,
+    pub mode: String,
+    pub match_fallback: bool,
+    pub dns_answers: Option<Vec<DnsAnswer>>,
+}
+
+impl From<core::RuleMatch> for RuleMatch {
+    fn from(value: core::RuleMatch) -> Self {
+        Self {
+            host: value.host,
+            destination_ip: value.destination_ip,
+            resolved: value.resolved,
+            rule_index: value.rule_index,
+            rule_type: value.rule_type,
+            rule_payload: value.rule_payload,
+            proxy: value.proxy,
+            chains: value.chains,
+            mode: value.mode,
+            match_fallback: value.match_fallback,
+            dns_answers: value
+                .dns_answers
+                .map(|answers| answers.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+
 mirror_record!(IntranetIp {
     ip: String,
     interface: Option<String>,
@@ -950,6 +992,8 @@ pub struct WhitelistEntry {
     pub kind: WhitelistKind,
     pub name: String,
     pub label: String,
+    pub slot: Option<u8>,
+    pub interval_secs: u32,
     pub result: Option<WhitelistResult>,
 }
 
@@ -1015,6 +1059,8 @@ impl From<core::WhitelistEntry> for WhitelistEntry {
             kind: value.kind.into(),
             name: value.name,
             label: value.label,
+            slot: value.slot,
+            interval_secs: value.interval_secs,
             result: value.result.map(|result| WhitelistResult {
                 outcome: result.outcome.into(),
                 ip: result.ip,
@@ -1204,6 +1250,10 @@ impl Po0Core {
         Ok(convert(self.inner.rules()?))
     }
 
+    pub fn match_rule(&self, input: String) -> Result<RuleMatch> {
+        Ok(self.inner.match_rule(input)?.into())
+    }
+
     pub fn intranet_ip(&self) -> Option<IntranetIp> {
         self.inner.intranet_ip().map(Into::into)
     }
@@ -1391,13 +1441,31 @@ impl Po0Core {
         Ok(self.inner.set_whitelist_enabled(enabled)?)
     }
 
-    pub fn add_whitelist_entries(&self, text: String, name: String) -> Result<Vec<WhitelistEntry>> {
+    pub fn add_whitelist_entries(
+        &self,
+        text: String,
+        name: String,
+        slot: Option<u8>,
+        interval_secs: u32,
+    ) -> Result<Vec<WhitelistEntry>> {
         Ok(self
             .inner
-            .add_whitelist_entries(text, name)?
+            .add_whitelist_entries(text, name, slot, interval_secs)?
             .into_iter()
             .map(Into::into)
             .collect())
+    }
+
+    pub fn update_whitelist_entry(
+        &self,
+        id: String,
+        name: String,
+        slot: Option<u8>,
+        interval_secs: u32,
+    ) -> Result<()> {
+        Ok(self
+            .inner
+            .update_whitelist_entry(id, name, slot, interval_secs)?)
     }
 
     pub fn remove_whitelist_entry(&self, id: String) -> Result<()> {

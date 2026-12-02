@@ -90,7 +90,7 @@ export function ClashCard() {
       <SettingItem label={t('opt.logLevel')}>
         <Choice
           width={110}
-          value={o?.logLevel ?? 'warning'}
+          value={o?.logLevel ?? 'info'}
           disabled={!o}
           options={logLevels.map((value) => ({ value, label: value }))}
           onChange={(logLevel) => patchOptions({ logLevel })}

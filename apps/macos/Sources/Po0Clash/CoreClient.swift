@@ -122,8 +122,11 @@ final class CoreClient: @unchecked Sendable {
 
     func whitelist() async throws -> WhitelistState { try await work { $0.whitelist() } }
     func setWhitelistEnabled(_ enabled: Bool) async throws { try await control { try $0.setWhitelistEnabled(enabled: enabled) } }
-    func addWhitelistEntries(_ text: String, name: String) async throws -> [WhitelistEntry] {
-        try await work { try $0.addWhitelistEntries(text: text, name: name) }
+    func addWhitelistEntries(_ text: String, name: String, slot: UInt8?, intervalSecs: UInt32) async throws -> [WhitelistEntry] {
+        try await work { try $0.addWhitelistEntries(text: text, name: name, slot: slot, intervalSecs: intervalSecs) }
+    }
+    func updateWhitelistEntry(_ id: String, name: String, slot: UInt8?, intervalSecs: UInt32) async throws {
+        try await control { try $0.updateWhitelistEntry(id: id, name: name, slot: slot, intervalSecs: intervalSecs) }
     }
     func removeWhitelistEntry(_ id: String) async throws { try await control { try $0.removeWhitelistEntry(id: id) } }
     func whitelistNow() async throws { try await work { $0.whitelistNow() } }
@@ -146,6 +149,9 @@ final class CoreClient: @unchecked Sendable {
         try await work { try $0.updateProvider(kind: kind, name: name) }
     }
     func rules() async throws -> [Rule] { try await work { try $0.rules() } }
+    func matchRule(_ input: String) async throws -> RuleMatch {
+        try await work { try $0.matchRule(input: input) }
+    }
     func flushDnsCache() async throws { try await work { try $0.flushDnsCache() } }
     func checkWebDav(_ dav: WebDav) async throws { try await work { try $0.checkWebdav(dav: dav) } }
     func backupToWebDav() async throws { try await work { try $0.backupToWebdav() } }

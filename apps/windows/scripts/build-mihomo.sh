@@ -8,6 +8,7 @@ out="$root/apps/windows/src-tauri/resources/mihomo.exe"
 version="$(git -C "$src" describe --tags --always 2>/dev/null || echo unknown)"
 
 mkdir -p "$(dirname "$out")"
+bash "$root/mihomo/patches/apply.sh" "$src"
 cd "$src"
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
   -ldflags "-s -w -X github.com/metacubex/mihomo/constant.Version=$version" \

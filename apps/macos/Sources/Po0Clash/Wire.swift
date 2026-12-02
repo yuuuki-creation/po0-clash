@@ -71,7 +71,8 @@ enum Wire {
     }
 
     static func logEntry(_ entry: LogEntry) -> [String: Any] {
-        ["level": name(entry.level), "message": entry.message, "at": entry.at]
+        // Same keys as Clash Verge Rev / mihomo: type + payload.
+        ["type": name(entry.level), "payload": entry.message, "at": entry.at]
     }
 
     static func exitIp(_ exit: ExitIp) -> [String: Any] {
@@ -127,6 +128,8 @@ enum Wire {
                     "kind": name(entry.kind),
                     "name": entry.name,
                     "label": entry.label,
+                    "slot": optional(entry.slot.map { Int($0) }),
+                    "intervalSecs": entry.intervalSecs,
                     "result": optional(entry.result.map(whitelistResult)),
                 ]
             },
@@ -155,7 +158,34 @@ enum Wire {
     }
 
     static func rule(_ rule: Rule) -> [String: Any] {
-        ["kind": rule.kind, "payload": rule.payload, "proxy": rule.proxy]
+        // Same keys as Clash Verge Rev / mihomo: type + payload + proxy.
+        ["type": rule.kind, "payload": rule.payload, "proxy": rule.proxy]
+    }
+
+    static func ruleMatch(_ match: RuleMatch) -> [String: Any] {
+        let answers: Any = match.dnsAnswers.map { answers in
+            answers.map { answer in
+                [
+                    "name": answer.name,
+                    "type": answer.recordType,
+                    "data": answer.data,
+                    "fakeIp": answer.fakeIp,
+                ] as [String: Any]
+            }
+        } ?? NSNull()
+        return [
+            "host": match.host,
+            "destinationIp": match.destinationIp,
+            "resolved": match.resolved,
+            "ruleIndex": Int(match.ruleIndex),
+            "ruleType": match.ruleType,
+            "rulePayload": match.rulePayload,
+            "proxy": match.proxy,
+            "chains": match.chains,
+            "mode": match.mode,
+            "matchFallback": match.matchFallback,
+            "dnsAnswers": answers,
+        ]
     }
 
     static func geoFile(_ file: GeoFile) -> [String: Any] {
@@ -390,6 +420,11 @@ enum Wire {
 
     static func uint16(_ value: Any) throws -> UInt16 {
         guard let result = UInt16(exactly: try int(value)) else { throw MessageError("number out of range") }
+        return result
+    }
+
+    static func uint8(_ value: Any) throws -> UInt8 {
+        guard let result = UInt8(exactly: try int(value)) else { throw MessageError("number out of range") }
         return result
     }
 

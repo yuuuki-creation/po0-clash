@@ -1,6 +1,6 @@
 // Follows Clash Verge Rev (GPL-3.0): src/components/base/virtual-list.tsx.
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { type CSSProperties, type Key, type ReactNode, useRef } from 'react';
+import { type CSSProperties, type Key, type ReactNode, useEffect, useRef } from 'react';
 
 interface Props {
   count: number;
@@ -10,9 +10,12 @@ interface Props {
   style?: CSSProperties;
   /** Rows all have `estimateSize` height, so none is measured. */
   fixed?: boolean;
+  /** Index to bring into view. `scrollToken` changes when the same index should scroll again. */
+  scrollTo?: number | null;
+  scrollToken?: number;
 }
 
-export function VirtualList({ count, estimateSize, getItemKey, renderItem, style, fixed }: Props) {
+export function VirtualList({ count, estimateSize, getItemKey, renderItem, style, fixed, scrollTo, scrollToken }: Props) {
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count,
@@ -21,6 +24,10 @@ export function VirtualList({ count, estimateSize, getItemKey, renderItem, style
     overscan: 8,
     getItemKey,
   });
+  useEffect(() => {
+    if (scrollTo == null || scrollTo < 0 || scrollTo >= count) return;
+    virtualizer.scrollToIndex(scrollTo, { align: 'center' });
+  }, [scrollTo, scrollToken, count, virtualizer]);
 
   return (
     <div ref={parentRef} style={{ ...style, overflow: 'auto', minHeight: 0 }}>

@@ -1,0 +1,247 @@
+diff --git a/hub/route/rules.go b/hub/route/rules.go
+index 04ba15c..a94d5e1 100644
+--- a/hub/route/rules.go
++++ b/hub/route/rules.go
+@@ -1,6 +1,11 @@
+ package route
+ 
+ import (
++	"fmt"
++	"net"
++	"net/netip"
++	"net/url"
++	"strings"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/constant"
+@@ -14,6 +19,7 @@ import (
+ func ruleRouter() http.Handler {
+ 	r := chi.NewRouter()
+ 	r.Get("/", getRules)
++	r.Get("/match", matchRule)
+ 	if !embedMode { // disallow update/patch rules in embed mode
+ 		r.Patch("/disable", disableRules)
+ 	}
+@@ -97,3 +103,81 @@ func disableRules(w http.ResponseWriter, r *http.Request) {
+ 
+ 	render.NoContent(w, r)
+ }
++
++func matchRule(w http.ResponseWriter, r *http.Request) {
++	host, err := extractMatchHost(r.URL.Query().Get("name"))
++	if err != nil {
++		render.Status(r, http.StatusBadRequest)
++		render.JSON(w, r, newError(err.Error()))
++		return
++	}
++	ip := strings.TrimSpace(r.URL.Query().Get("ip"))
++	if ip != "" {
++		addr, err := netip.ParseAddr(ip)
++		if err != nil {
++			render.Status(r, http.StatusBadRequest)
++			render.JSON(w, r, newError("ip is not an address"))
++			return
++		}
++		ip = addr.String()
++	}
++	network := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("network")))
++	switch network {
++	case "", "tcp", "udp":
++	default:
++		render.Status(r, http.StatusBadRequest)
++		render.JSON(w, r, newError("network must be tcp or udp"))
++		return
++	}
++
++	preview, err := tunnel.PreviewMatch(host, ip, network)
++	if err != nil {
++		render.Status(r, http.StatusInternalServerError)
++		render.JSON(w, r, newError(err.Error()))
++		return
++	}
++	render.JSON(w, r, matchPreviewJSON(preview))
++}
++
++func extractMatchHost(raw string) (string, error) {
++	raw = strings.TrimSpace(raw)
++	if raw == "" {
++		return "", fmt.Errorf("name is required")
++	}
++	if strings.Contains(raw, "://") {
++		parsed, err := url.Parse(raw)
++		if err != nil || parsed.Hostname() == "" {
++			return "", fmt.Errorf("name is not a host or URL")
++		}
++		return parsed.Hostname(), nil
++	}
++	if host, _, err := net.SplitHostPort(raw); err == nil && host != "" {
++		return strings.Trim(host, "[]"), nil
++	}
++	return strings.Trim(raw, "[]"), nil
++}
++
++func matchPreviewJSON(preview tunnel.MatchPreview) render.M {
++	raw := preview.RuleType
++	if preview.RulePayload != "" {
++		raw = fmt.Sprintf("%s(%s)", preview.RuleType, preview.RulePayload)
++	}
++	chains := preview.Chains
++	if chains == nil {
++		chains = []string{}
++	}
++	fallback := preview.Mode == "rule" && (preview.RuleType == "" || preview.RuleType == "Match")
++	return render.M{
++		"proxy":         preview.Proxy,
++		"ruleType":      preview.RuleType,
++		"rulePayload":   preview.RulePayload,
++		"ruleIndex":     preview.RuleIndex,
++		"chains":        chains,
++		"host":          preview.Host,
++		"destinationIp": preview.DestinationIP,
++		"resolved":      preview.Resolved,
++		"mode":          preview.Mode,
++		"matchFallback": fallback,
++		"raw":           raw,
++	}
++}
+diff --git a/tunnel/preview.go b/tunnel/preview.go
+new file mode 100644
+index 0000000..e22b9a5
+--- /dev/null
++++ b/tunnel/preview.go
+@@ -0,0 +1,135 @@
++package tunnel
++
++import (
++	"fmt"
++	"net/netip"
++	"strings"
++
++	C "github.com/metacubex/mihomo/constant"
++)
++
++// MatchPreview is the rule and exit a destination would use.
++type MatchPreview struct {
++	Proxy         string
++	RuleType      string
++	RulePayload   string
++	RuleIndex     int
++	Chains        []string
++	Host          string
++	DestinationIP string
++	Resolved      bool
++	Mode          string
++}
++
++// PreviewMatch runs the live rule path and does not dial the destination.
++// Rematch may still call DialContext, which mihomo uses only to rewrite metadata.
++func PreviewMatch(host string, dstIP string, network string) (MatchPreview, error) {
++	host = strings.TrimSpace(host)
++	dstIP = strings.TrimSpace(dstIP)
++	if addr, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
++		if dstIP == "" {
++			dstIP = addr.Unmap().String()
++		}
++		host = ""
++	}
++
++	var destination netip.Addr
++	if dstIP != "" {
++		addr, err := netip.ParseAddr(dstIP)
++		if err != nil {
++			return MatchPreview{}, fmt.Errorf("ip is not an address")
++		}
++		destination = addr.Unmap()
++		dstIP = destination.String()
++	}
++	if host == "" && !destination.IsValid() {
++		return MatchPreview{}, fmt.Errorf("name is required")
++	}
++
++	parsed, err := parsePreviewNetwork(network)
++	if err != nil {
++		return MatchPreview{}, err
++	}
++
++	metadata := &C.Metadata{
++		NetWork: parsed,
++		Type:    C.INNER,
++		Host:    host,
++		DstIP:   destination,
++		DstPort: 443,
++	}
++	if err := preHandleMetadata(metadata); err != nil {
++		return MatchPreview{}, err
++	}
++	proxy, rule, err := resolveMetadata(metadata)
++	if err != nil {
++		return MatchPreview{}, err
++	}
++	if proxy == nil {
++		return MatchPreview{}, fmt.Errorf("matched proxy is missing")
++	}
++
++	current := Mode()
++	preview := MatchPreview{
++		Proxy:  proxy.Name(),
++		Chains: proxyChain(proxy, metadata),
++		Host:   metadata.Host,
++		Mode:   current.String(),
++	}
++	if metadata.DstIP.IsValid() {
++		preview.DestinationIP = metadata.DstIP.Unmap().String()
++		preview.Resolved = true
++	}
++	preview.RuleIndex = -1
++	if rule != nil {
++		preview.RuleType = rule.RuleType().String()
++		preview.RulePayload = rule.Payload()
++		if current == Rule {
++			preview.RuleIndex = ruleIndex(rule)
++		}
++	}
++	if preview.Chains == nil {
++		preview.Chains = []string{}
++	}
++	return preview, nil
++}
++
++func parsePreviewNetwork(raw string) (C.NetWork, error) {
++	switch strings.ToLower(strings.TrimSpace(raw)) {
++	case "", "tcp":
++		return C.TCP, nil
++	case "udp":
++		return C.UDP, nil
++	default:
++		return 0, fmt.Errorf("network must be tcp or udp")
++	}
++}
++
++func ruleIndex(rule C.Rule) int {
++	for index, candidate := range Rules() {
++		if candidate == rule {
++			return index
++		}
++	}
++	return -1
++}
++
++// proxyChain lists the leaf first and the group the rule selected last, matching the connections API.
++// Unwrap is called with touch false so a preview does not change which node a group has chosen.
++func proxyChain(proxy C.Proxy, metadata *C.Metadata) []string {
++	names := make([]string, 0, 4)
++	seen := map[string]struct{}{}
++	for proxy != nil && len(names) < 16 {
++		name := proxy.Name()
++		if _, ok := seen[name]; ok {
++			break
++		}
++		seen[name] = struct{}{}
++		names = append(names, name)
++		proxy = proxy.Unwrap(metadata, false)
++	}
++	for i, j := 0, len(names)-1; i < j; i, j = i+1, j-1 {
++		names[i], names[j] = names[j], names[i]
++	}
++	return names
++}

@@ -154,6 +154,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             try await core.updateProvider(kind: kind, name: try args.required("name", Wire.string))
         case "rules":
             return try await core.rules().map(Wire.rule)
+        case "match_rule":
+            return Wire.ruleMatch(try await core.matchRule(try args.required("input", Wire.string)))
         case "geo_files":
             return try await core.geoFiles().map(Wire.geoFile)
         case "update_geo":
@@ -167,7 +169,19 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             try await core.setWhitelistEnabled(try args.required("enabled", Wire.bool))
         case "add_whitelist_entries":
             let name = try args.required("name", Wire.string).trimmingCharacters(in: .whitespacesAndNewlines)
-            return try await core.addWhitelistEntries(try args.required("text", Wire.string), name: name).count
+            return try await core.addWhitelistEntries(
+                try args.required("text", Wire.string),
+                name: name,
+                slot: try whitelistSlot(args),
+                intervalSecs: try whitelistInterval(args)
+            ).count
+        case "update_whitelist_entry":
+            try await core.updateWhitelistEntry(
+                try args.required("id", Wire.string),
+                name: try args.required("name", Wire.string),
+                slot: try whitelistSlot(args),
+                intervalSecs: try whitelistInterval(args)
+            )
         case "remove_whitelist_entry":
             try await core.removeWhitelistEntry(try args.required("id", Wire.string))
         case "whitelist_now":
@@ -302,4 +316,18 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         return response == .OK ? panel.url : nil
     }
+}
+
+private func whitelistSlot(_ args: Fields) throws -> UInt8? {
+    guard let value = args.values["slot"] else { return nil }
+    if value is NSNull { return nil }
+    let slot = try Wire.uint8(value)
+    guard slot <= 4 else { throw MessageError("slot must be 0, 1, 2, 3, or 4") }
+    return slot
+}
+
+private func whitelistInterval(_ args: Fields) throws -> UInt32 {
+    guard let value = args.values["intervalSecs"] else { return 5 }
+    if value is NSNull { return 5 }
+    return try Wire.uint32(value)
 }
