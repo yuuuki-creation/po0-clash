@@ -53,10 +53,10 @@
 
 ### Windows（Windows 10 / 11 x64）
 
-在 PowerShell 中复制并运行整行。脚本会下载 8.4.1 稳定版、校验 SHA-256 并静默安装。
+在 PowerShell 中复制并运行整行。脚本会下载 8.5.0 稳定版、校验 SHA-256 并静默安装。
 
 ```powershell
-$p = Join-Path $env:TEMP "po0-clash-$(New-Guid).ps1"; try { Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri https://github.com/yuuuki-creation/po0-clash/releases/download/native-v8.4.1/install.ps1 -OutFile $p; powershell.exe -NoProfile -ExecutionPolicy Bypass -File $p -Version 8.4.1; if ($LASTEXITCODE) { throw "Installer exited with code $LASTEXITCODE." } } catch { throw } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+$p = Join-Path $env:TEMP "po0-clash-$(New-Guid).ps1"; try { Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri https://github.com/yuuuki-creation/po0-clash/releases/download/native-v8.5.0/install.ps1 -OutFile $p; powershell.exe -NoProfile -ExecutionPolicy Bypass -File $p -Version 8.5.0; if ($LASTEXITCODE) { throw "Installer exited with code $LASTEXITCODE." } } catch { throw } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
 ```
 
 也可以从 [Releases](https://github.com/yuuuki-creation/po0-clash/releases) 下载 `po0-clash-<版本>-windows-x64-setup.exe` 双击安装。
@@ -66,10 +66,10 @@ $p = Join-Path $env:TEMP "po0-clash-$(New-Guid).ps1"; try { Invoke-WebRequest -U
 
 ### macOS（macOS 13+，Apple Silicon 与 Intel 通用）
 
-在「终端」中复制并运行整行。脚本会下载 8.4.1 稳定版、校验 SHA-256 并安装到「应用程序」。
+在「终端」中复制并运行整行。脚本会下载 8.5.0 稳定版、校验 SHA-256 并安装到「应用程序」。
 
 ```bash
-(p=$(/usr/bin/mktemp) && trap '/bin/rm -f "$p"' EXIT && /usr/bin/curl -q -fsSL --retry 3 -o "$p" https://github.com/yuuuki-creation/po0-clash/releases/download/native-v8.4.1/install.sh && /bin/bash "$p" 8.4.1)
+(p=$(/usr/bin/mktemp) && trap '/bin/rm -f "$p"' EXIT && /usr/bin/curl -q -fsSL --retry 3 -o "$p" https://github.com/yuuuki-creation/po0-clash/releases/download/native-v8.5.0/install.sh && /bin/bash "$p" 8.5.0)
 ```
 
 指定版本或使用本地 ZIP 的用法见[安装说明](docs/install.md)。
