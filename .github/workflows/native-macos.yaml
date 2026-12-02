@@ -3,6 +3,7 @@ name: native-macos
 on:
   push:
     branches:
+      - 'main'
       - 'native*'
     paths:
       - 'apps/macos/**'

@@ -2,7 +2,7 @@ name: native-android-motion
 
 on:
   push:
-    branches: ['native-ui']
+    branches: ['main']
     paths: ['.github/workflows/native-android-motion.yaml']
   workflow_call:
     inputs:

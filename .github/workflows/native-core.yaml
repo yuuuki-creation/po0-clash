@@ -2,7 +2,7 @@ name: native-core
 
 on:
   push:
-    branches: ["native*"]
+    branches: ["main", "native*"]
     paths:
       - "crates/**"
       - "mihomo/**"

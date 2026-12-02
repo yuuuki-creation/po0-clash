@@ -2,7 +2,7 @@ name: ui-reference
 
 on:
   push:
-    branches: ['native-ui']
+    branches: ['main']
     paths: ['.github/workflows/ui-reference.yaml']
   workflow_dispatch:
     inputs:
