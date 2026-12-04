@@ -2009,9 +2009,10 @@ impl Core {
         let ids = self.update_whitelist(|w| {
             let mut ids = Vec::new();
             for secret in secrets {
-                if w.entries.iter().any(|entry| {
-                    entry.kind == secret.kind && entry.value == secret.value
-                }) {
+                if w.entries
+                    .iter()
+                    .any(|entry| entry.kind == secret.kind && entry.value == secret.value)
+                {
                     continue;
                 }
                 let id = util::random_id();
@@ -2050,7 +2051,11 @@ impl Core {
             whitelist::checked_slot(slot).map_err(|message| CoreError::Invalid(message.into()))?;
         let interval = whitelist::clamp_interval(interval_secs);
         let name = name.trim().to_owned();
-        let replacement = match text.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
+        let replacement = match text
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+        {
             Some(text) => {
                 let mut secrets = whitelist::parse_secrets(text)
                     .map_err(|message| CoreError::Invalid(message.into()))?;
@@ -2286,9 +2291,7 @@ impl Core {
         text.push_str("\n== mihomo.log ==\n");
         text.push_str(&self.mihomo_log.read_all());
         for entry in &settings.whitelist.entries {
-            if let Some(secret) =
-                whitelist::Secret::from_stored(&entry.value, Some(entry.kind))
-            {
+            if let Some(secret) = whitelist::Secret::from_stored(&entry.value, Some(entry.kind)) {
                 text = secret.redact(&text);
             }
         }

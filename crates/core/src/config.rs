@@ -506,7 +506,9 @@ fn fill_dns_resolvers(dns: &mut Mapping) {
         return;
     };
     for name in ["nameserver", "default-nameserver"] {
-        if missing_dns_server(dns, name) && let Some(value) = defaults.get(name) {
+        if missing_dns_server(dns, name)
+            && let Some(value) = defaults.get(name)
+        {
             dns.insert(key(name), value.clone());
         }
     }
@@ -831,9 +833,15 @@ rules:
             params(Platform::Windows, RouteMode::Tun, None),
         );
         assert_eq!(config["dns"]["enable"], Value::Bool(true));
-        assert_eq!(config["dns"]["nameserver"][0], key("https://dns.alidns.com/dns-query"));
+        assert_eq!(
+            config["dns"]["nameserver"][0],
+            key("https://dns.alidns.com/dns-query")
+        );
         assert_eq!(config["dns"]["default-nameserver"][0], key("223.5.5.5"));
-        assert_eq!(config["dns"]["nameserver-policy"]["+.example.com"], key("1.1.1.1"));
+        assert_eq!(
+            config["dns"]["nameserver-policy"]["+.example.com"],
+            key("1.1.1.1")
+        );
         assert!(config["dns"].get("enhanced-mode").is_none());
     }
 
@@ -843,7 +851,10 @@ rules:
             "dns:\n  nameserver: []\n",
             params(Platform::Windows, RouteMode::Tun, None),
         );
-        assert_eq!(config["dns"]["nameserver"][0], key("https://dns.alidns.com/dns-query"));
+        assert_eq!(
+            config["dns"]["nameserver"][0],
+            key("https://dns.alidns.com/dns-query")
+        );
     }
 
     #[test]

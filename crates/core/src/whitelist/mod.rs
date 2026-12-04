@@ -39,10 +39,7 @@ pub struct Secret {
 
 impl Secret {
     pub fn new(value: &str) -> Option<Self> {
-        match parse_one(value.trim()) {
-            Ok(secret) => secret,
-            Err(_) => None,
-        }
+        parse_one(value.trim()).unwrap_or_default()
     }
 
     /// Stored rows may still hold a full URL until migration; `kind` unlocks a bare ggy key.
@@ -160,7 +157,10 @@ fn parse_po0_url(value: &str) -> Result<Option<Secret>, &'static str> {
         Some((path, query)) => (path, Some(query.split('#').next().unwrap_or(query))),
         None => (after.split('#').next().unwrap_or(after), None),
     };
-    let token = path.strip_suffix("/add").unwrap_or(path).trim_end_matches('/');
+    let token = path
+        .strip_suffix("/add")
+        .unwrap_or(path)
+        .trim_end_matches('/');
     if token.is_empty() {
         return Ok(None);
     }
@@ -274,7 +274,10 @@ pub fn parse_secrets(text: &str) -> Result<Vec<Secret>, &'static str> {
 pub fn parse_secrets_ignoring_slots(text: &str) -> Vec<Secret> {
     let mut secrets = Vec::new();
     for part in parts(text) {
-        let part = if part.split_once('@').is_some_and(|(head, _)| head.starts_with(PO0_PREFIX)) {
+        let part = if part
+            .split_once('@')
+            .is_some_and(|(head, _)| head.starts_with(PO0_PREFIX))
+        {
             part.split('@').next().unwrap_or(part)
         } else {
             part
@@ -766,10 +769,8 @@ mod tests {
         let ggy = Secret::new("https://x.guguyun.com/api/wl?a=1&token=t0ken").unwrap();
         assert_eq!(ggy.kind, WhitelistKind::Ggy);
         assert_eq!(ggy.value, "t0ken");
-        let from_url = Secret::new(
-            "https://124.221.69.228/api/firewall/pgnfw_fromurl01/add?slot=2",
-        )
-        .unwrap();
+        let from_url =
+            Secret::new("https://124.221.69.228/api/firewall/pgnfw_fromurl01/add?slot=2").unwrap();
         assert_eq!(from_url.value, "pgnfw_fromurl01");
         assert_eq!(from_url.slot, Some(2));
         assert_eq!(
