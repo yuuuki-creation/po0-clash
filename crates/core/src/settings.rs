@@ -237,9 +237,12 @@ mod tests {
         store
             .update(|s| {
                 s.mode = Mode::Global;
-                s.whitelist
-                    .entries
-                    .push(EntryRecord::new("a", "n", "pgnfw_x", crate::model::WhitelistKind::Po0));
+                s.whitelist.entries.push(EntryRecord::new(
+                    "a",
+                    "n",
+                    "pgnfw_x",
+                    crate::model::WhitelistKind::Po0,
+                ));
                 Ok(())
             })
             .unwrap();
@@ -283,9 +286,13 @@ mod tests {
         assert_eq!(json["slot"], 3);
         assert_eq!(json["intervalSecs"], 90);
         assert_eq!(json["kind"], "po0");
-        let plain =
-            serde_json::to_value(EntryRecord::new("a", "n", "pgnfw_x", crate::model::WhitelistKind::Po0))
-                .unwrap();
+        let plain = serde_json::to_value(EntryRecord::new(
+            "a",
+            "n",
+            "pgnfw_x",
+            crate::model::WhitelistKind::Po0,
+        ))
+        .unwrap();
         assert!(plain.get("slot").is_none());
         assert_eq!(plain["intervalSecs"], 5);
     }
