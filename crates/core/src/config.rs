@@ -287,10 +287,12 @@ pub fn render(base: &str, params: &Params) -> Result<String> {
         set(&mut root, "dns", dns(&options.dns));
     }
     match root.get_mut("dns") {
-        Some(Value::Mapping(dns)) if tun_on => {
-            dns.insert(key("enable"), Value::Bool(true));
+        Some(Value::Mapping(dns)) => {
+            if tun_on {
+                dns.insert(key("enable"), Value::Bool(true));
+            }
+            fill_dns_resolvers(dns);
         }
-        Some(Value::Mapping(_)) => {}
         _ => set(&mut root, "dns", yaml(DEFAULT_DNS)),
     }
     if options.append_system_dns
@@ -494,6 +496,28 @@ pub fn custom_parts(base: &str) -> Result<(String, Vec<String>)> {
         })
         .unwrap_or_default();
     Ok((groups, rules))
+}
+
+fn fill_dns_resolvers(dns: &mut Mapping) {
+    if !missing_dns_server(dns, "nameserver") {
+        return;
+    }
+    let Value::Mapping(defaults) = yaml(DEFAULT_DNS) else {
+        return;
+    };
+    for name in ["nameserver", "default-nameserver"] {
+        if missing_dns_server(dns, name) && let Some(value) = defaults.get(name) {
+            dns.insert(key(name), value.clone());
+        }
+    }
+}
+
+fn missing_dns_server(dns: &Mapping, name: &str) -> bool {
+    match dns.get(name) {
+        None | Some(Value::Null) => true,
+        Some(Value::Sequence(servers)) => servers.is_empty(),
+        _ => false,
+    }
 }
 
 fn dns(options: &DnsOptions) -> Value {
@@ -798,6 +822,39 @@ rules:
         assert!(config["tun"].get("route-exclude-address").is_none());
         assert_eq!(config["tun"]["device"], key("po0-clash"));
         assert_eq!(config["dns"]["enable"], Value::Bool(true));
+    }
+
+    #[test]
+    fn fills_dns_resolvers_a_partial_profile_block_omits() {
+        let config = render_with(
+            "dns:\n  nameserver-policy:\n    +.example.com: 1.1.1.1\n",
+            params(Platform::Windows, RouteMode::Tun, None),
+        );
+        assert_eq!(config["dns"]["enable"], Value::Bool(true));
+        assert_eq!(config["dns"]["nameserver"][0], key("https://dns.alidns.com/dns-query"));
+        assert_eq!(config["dns"]["default-nameserver"][0], key("223.5.5.5"));
+        assert_eq!(config["dns"]["nameserver-policy"]["+.example.com"], key("1.1.1.1"));
+        assert!(config["dns"].get("enhanced-mode").is_none());
+    }
+
+    #[test]
+    fn empty_dns_nameserver_counts_as_missing() {
+        let config = render_with(
+            "dns:\n  nameserver: []\n",
+            params(Platform::Windows, RouteMode::Tun, None),
+        );
+        assert_eq!(config["dns"]["nameserver"][0], key("https://dns.alidns.com/dns-query"));
+    }
+
+    #[test]
+    fn keeps_a_profile_dns_block_that_already_resolves() {
+        let config = render_with(
+            "dns:\n  enhanced-mode: redir-host\n  nameserver: ['1.1.1.1']\n",
+            params(Platform::Windows, RouteMode::Tun, None),
+        );
+        assert_eq!(config["dns"]["enhanced-mode"], key("redir-host"));
+        assert_eq!(config["dns"]["nameserver"][0], key("1.1.1.1"));
+        assert!(config["dns"].get("default-nameserver").is_none());
     }
 
     #[test]
