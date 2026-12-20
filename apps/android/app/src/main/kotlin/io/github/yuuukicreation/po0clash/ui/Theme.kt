@@ -47,23 +47,23 @@ data class Po0Colors(
 )
 
 private fun ColorScheme.toPo0Colors(dark: Boolean) = Po0Colors(
-    bg = if (dark) surface else surfaceContainer,
-    card = if (dark) surfaceContainer else surfaceBright,
-    block = if (dark) surfaceContainerHigh else surfaceContainer,
-    line = outlineVariant.copy(alpha = 0.5f),
+    bg = if (dark) surface else Color(0xFFF2F2F7),
+    card = if (dark) surfaceContainer else Color.White,
+    block = if (dark) surfaceContainerHigh else Color(0xFFE5E5EA),
+    line = if (dark) outlineVariant.copy(alpha = 0.5f) else Color(0xFFC6C6C8).copy(alpha = 0.65f),
     ink = onSurface,
     ink2 = onSurfaceVariant,
     ink3 = outline,
     accent = primary,
     onAccent = onPrimary,
     track = surfaceContainerHighest,
-    scrim = Color.Black.copy(alpha = if (dark) 0.6f else 0.4f),
-    good = if (dark) Color(0xFF6DD58C) else Color(0xFF146C2E),
-    warn = if (dark) Color(0xFFFFB951) else Color(0xFF835500),
-    bad = error,
+    scrim = Color.Black.copy(alpha = if (dark) 0.6f else 0.35f),
+    good = if (dark) Color(0xFF30D158) else Color(0xFF34C759),
+    warn = if (dark) Color(0xFFFF9F0A) else Color(0xFFFF9500),
+    bad = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30),
     sel = primaryContainer,
     onSel = onPrimaryContainer,
-    sheet = if (dark) surfaceContainerHigh else surfaceBright,
+    sheet = if (dark) surfaceContainerHigh else Color.White,
 )
 
 val LocalPo0Colors = staticCompositionLocalOf { schemeFor(false, DEFAULT_SEED, SchemeVariant.FIDELITY, false).toPo0Colors(false) }

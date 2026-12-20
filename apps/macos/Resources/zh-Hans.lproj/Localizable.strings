@@ -4,8 +4,8 @@
 "Node" = "节点";
 "Exit IP" = "出口 IP";
 "Speed" = "速度";
-"Connected · TUN" = "已连接 · 虚拟网卡";
-"Connected · System proxy" = "已连接 · 系统代理";
+"Connected (TUN)" = "已连接 (虚拟网卡)";
+"Connected (System proxy)" = "已连接 (系统代理)";
 "Connecting…" = "正在连接…";
 "Connection failed" = "连接失败";
 "Not connected" = "未连接";

@@ -47,37 +47,50 @@ export const ProxyItem = memo(function ProxyItem(props: Props) {
       aria-pressed={selected}
       onClick={() => !readOnly && onSelect(group, name)}
       sx={[
-        { height, borderRadius: 1.5, pl: 1.5, pr: 1, justifyContent: 'space-between', alignItems: 'center', bgcolor: 'surface.card' },
+        {
+          height,
+          borderRadius: 1.5,
+          pl: 1.5,
+          pr: 1.25,
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          bgcolor: 'surface.card',
+          border: 1,
+          borderColor: 'divider',
+        },
         readOnly && { cursor: 'default', '&:hover': { bgcolor: 'surface.card' } },
         ({ palette: { mode, primary } }) => ({
           '& .the-check': { display: 'none' },
           '&:hover .the-check': { display: 'block' },
           '&:hover .the-icon': { display: 'none' },
           '&.Mui-selected': {
-            width: 'calc(100% + 3px)',
-            marginLeft: '-3px',
-            borderLeft: `3px solid ${mode === 'light' ? primary.main : primary.light}`,
-            bgcolor: alpha(primary.main, mode === 'light' ? 0.15 : 0.35),
+            borderColor: mode === 'light' ? alpha(primary.main, 0.5) : alpha(primary.light, 0.55),
+            bgcolor: alpha(primary.main, mode === 'light' ? 0.1 : 0.22),
+          },
+          '&.Mui-selected:hover': {
+            bgcolor: alpha(primary.main, mode === 'light' ? 0.14 : 0.28),
           },
         }),
       ]}
     >
       <Box title={now ? `${name}\n${now}` : name} sx={{ overflow: 'hidden', minWidth: 0 }}>
-        <Typography variant="body2" component="div" color="text.primary" sx={clip}>
+        <Typography sx={{ ...clip, fontSize: 13, lineHeight: '19px', fontWeight: selected ? 600 : 400, color: 'text.primary' }}>
           {name}
         </Typography>
         {showType && (
-          <Box sx={{ display: 'flex', flexWrap: 'nowrap', mt: '4px', minWidth: 0 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: 1, mt: '2px', minWidth: 0 }}>
+            <Typography component="span" sx={{ fontSize: 11, lineHeight: '16px', color: 'text.secondary', flex: 'none' }}>
+              {kind}
+            </Typography>
             {now && (
-              <Typography variant="body2" component="div" color="text.secondary" sx={{ ...clip, mr: 1, fontSize: 12 }}>
+              <Typography component="span" sx={{ ...clip, fontSize: 11, lineHeight: '16px', color: 'text.secondary' }}>
                 {now}
               </Typography>
             )}
-            <TypeBox>{kind}</TypeBox>
           </Box>
         )}
       </Box>
-      <Box sx={{ ml: 0.5, flex: 'none', color: 'primary.main', display: props.canTest ? undefined : 'none' }}>
+      <Box sx={{ ml: 0.75, flex: 'none', color: 'primary.main', display: props.canTest ? undefined : 'none' }}>
         {testing ? (
           <Widget sx={{ display: 'flex' }}>
             <CircularProgress size={14} />
@@ -91,7 +104,12 @@ export const ProxyItem = memo(function ProxyItem(props: Props) {
             title={t('proxies.testNode')}
             onClick={test}
             onMouseDown={quiet}
-            sx={({ palette }) => ({ color: delayColor(delay), cursor: 'pointer', ':hover': { bgcolor: alpha(palette.primary.main, 0.15) } })}
+            sx={({ palette }) => ({
+              color: delayColor(delay),
+              cursor: 'pointer',
+              fontVariantNumeric: 'tabular-nums',
+              ':hover': { bgcolor: alpha(palette.primary.main, 0.12) },
+            })}
           >
             {formatDelay(delay)}
           </Widget>
@@ -106,7 +124,7 @@ export const ProxyItem = memo(function ProxyItem(props: Props) {
               title={t('proxies.testNode')}
               onClick={test}
               onMouseDown={quiet}
-              sx={({ palette }) => ({ cursor: 'pointer', ':hover': { bgcolor: alpha(palette.primary.main, 0.15) } })}
+              sx={({ palette }) => ({ cursor: 'pointer', ':hover': { bgcolor: alpha(palette.primary.main, 0.12) } })}
             >
               {t('proxies.check')}
             </Widget>
@@ -118,16 +136,4 @@ export const ProxyItem = memo(function ProxyItem(props: Props) {
   );
 });
 
-const Widget = styled(Box)({ padding: '2px 4px', fontSize: 14, borderRadius: 4, whiteSpace: 'nowrap' });
-
-const TypeBox = styled('span')(({ theme }) => ({
-  display: 'inline-block',
-  flex: 'none',
-  border: `1px solid ${alpha(theme.palette.text.secondary, 0.36)}`,
-  color: theme.palette.text.secondary,
-  borderRadius: 4,
-  fontSize: 10,
-  marginRight: 4,
-  padding: '0 4px',
-  lineHeight: 1.5,
-}));
+const Widget = styled(Box)({ padding: '2px 5px', fontSize: 12, lineHeight: '18px', fontWeight: 500, borderRadius: 4, whiteSpace: 'nowrap' });

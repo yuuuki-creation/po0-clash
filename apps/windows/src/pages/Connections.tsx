@@ -34,14 +34,12 @@ const view = proxy({
   paused: false,
 });
 
-const tagStyle = {
+const metaStyle = {
   boxSizing: 'border-box',
   maxWidth: '100%',
-  padding: '0 4px',
-  border: '1px solid rgba(128,128,128,0.35)',
-  borderRadius: 4,
-  fontSize: 10,
-  lineHeight: 1.375,
+  fontSize: 12,
+  lineHeight: '18px',
+  opacity: 0.72,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -72,12 +70,12 @@ const ConnectionRow = memo(function ConnectionRow({ connection: c, closed, onSho
     >
       <div style={{ minWidth: 0, flex: 1, cursor: 'pointer' }} onClick={() => onShowDetail(c)}>
         <div style={{ fontSize: 14, lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{hostOf(c)}</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4, overflow: 'hidden' }}>
-          <span style={tagStyle}>{typeOf(c)}</span>
-          {c.process && <span style={tagStyle}>{c.process}</span>}
-          <span style={tagStyle}>{chainOf(c)}</span>
-          <span style={tagStyle}>{formatAgo(c.start)}</span>
-          <span style={tagStyle}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 2, overflow: 'hidden' }}>
+          <span style={metaStyle}>{typeOf(c)}</span>
+          {c.process && <span style={metaStyle}>{c.process}</span>}
+          <span style={metaStyle}>{chainOf(c)}</span>
+          <span style={metaStyle}>{formatAgo(c.start)}</span>
+          <span style={{ ...metaStyle, fontVariantNumeric: 'tabular-nums' }}>
             ↑ {formatBytes(c.upload)} ↓ {formatBytes(c.download)}
           </span>
         </div>

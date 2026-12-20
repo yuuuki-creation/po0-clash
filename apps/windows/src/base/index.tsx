@@ -14,7 +14,7 @@ import {
   type Theme,
   Typography,
 } from '@mui/material';
-import { styled, useTheme } from '@mui/material/styles';
+import { styled } from '@mui/material/styles';
 import { type CSSProperties, type ReactNode, useContext, useId, useLayoutEffect, useRef } from 'react';
 import { t } from '../lib/i18n.js';
 import { DialogLifecycle } from './DialogPresence';
@@ -33,7 +33,7 @@ export function BasePage({ title, header, contentStyle, full, children }: PagePr
   return (
     <div className="base-page">
       <header data-tauri-drag-region>
-        <Typography sx={{ fontSize: 20, fontWeight: 700, whiteSpace: 'nowrap' }} data-tauri-drag-region>
+        <Typography sx={{ fontSize: 20, lineHeight: '28px', fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }} data-tauri-drag-region>
           {title}
         </Typography>
         {header}
@@ -101,37 +101,42 @@ export function BaseDialog(props: DialogProps) {
 }
 
 export const Switch = styled((props: SwitchProps) => <MuiSwitch disableRipple {...props} />)(({ theme }) => ({
-  width: 42,
-  height: 26,
+  width: 38,
+  height: 22,
   padding: 0,
   marginRight: 1,
   '& .MuiSwitch-switchBase': {
     padding: 0,
     margin: 2,
-    transitionDuration: '300ms',
+    transitionDuration: '200ms',
     '&.Mui-checked': {
       transform: 'translateX(16px)',
       color: '#fff',
       '& + .MuiSwitch-track': { backgroundColor: theme.palette.primary.main, opacity: 1, border: 0 },
-      '&.Mui-disabled + .MuiSwitch-track': { opacity: 0.5 },
+      '&.Mui-disabled + .MuiSwitch-track': { opacity: 0.45 },
     },
     '&.Mui-disabled .MuiSwitch-thumb': {
       color: theme.palette.mode === 'light' ? theme.palette.grey[100] : theme.palette.grey[600],
     },
-    '&.Mui-disabled + .MuiSwitch-track': { opacity: theme.palette.mode === 'light' ? 0.7 : 0.3 },
+    '&.Mui-disabled + .MuiSwitch-track': { opacity: theme.palette.mode === 'light' ? 0.6 : 0.3 },
   },
-  '& .MuiSwitch-thumb': { boxSizing: 'border-box', width: 22, height: 22 },
+  '& .MuiSwitch-thumb': {
+    boxSizing: 'border-box',
+    width: 18,
+    height: 18,
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.2)',
+  },
   '& .MuiSwitch-track': {
-    borderRadius: 13,
-    backgroundColor: theme.palette.mode === 'light' ? '#BBBBBB' : '#39393D',
+    borderRadius: 11,
+    backgroundColor: theme.palette.mode === 'light' ? 'rgba(120, 120, 128, 0.28)' : 'rgba(120, 120, 128, 0.42)',
     opacity: 1,
-    transition: theme.transitions.create(['background-color'], { duration: 500 }),
+    transition: theme.transitions.create(['background-color'], { duration: 200 }),
   },
 }));
 
 interface CardProps {
   title: ReactNode;
-  icon: ReactNode;
+  icon?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   iconColor?: 'primary' | 'secondary' | 'error' | 'warning' | 'info' | 'success';
@@ -139,14 +144,23 @@ interface CardProps {
   noContentPadding?: boolean;
 }
 
-export function EnhancedCard({ title, icon, action, children, iconColor = 'primary', minHeight, noContentPadding }: CardProps) {
-  const theme = useTheme();
+export function EnhancedCard({ title, action, children, minHeight, noContentPadding }: CardProps) {
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', borderRadius: 2, bgcolor: 'surface.card' }}>
+    <Box
+      sx={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        borderRadius: 2,
+        bgcolor: 'surface.card',
+        border: 1,
+        borderColor: 'divider',
+      }}
+    >
       <Box
         sx={{
           px: 2,
-          py: 1,
+          py: 1.25,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -154,27 +168,9 @@ export function EnhancedCard({ title, icon, action, children, iconColor = 'prima
           borderColor: 'divider',
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: 1, overflow: 'hidden' }}>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 1.5,
-              width: 38,
-              height: 38,
-              mr: 1.5,
-              flexShrink: 0,
-              bgcolor: alpha(theme.palette[iconColor].main, 0.12),
-              color: theme.palette[iconColor].main,
-            }}
-          >
-            {icon}
-          </Box>
-          <Typography variant="h6" noWrap sx={{ fontWeight: 'medium', fontSize: 18, minWidth: 0 }}>
-            {title}
-          </Typography>
-        </Box>
+        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14, lineHeight: '20px', color: 'text.primary', minWidth: 0 }}>
+          {title}
+        </Typography>
         {action && <Box sx={{ ml: 2, flexShrink: 0 }}>{action}</Box>}
       </Box>
       <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', p: noContentPadding ? 0 : 2, minHeight }}>

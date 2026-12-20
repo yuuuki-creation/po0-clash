@@ -4,8 +4,8 @@
 "Node" = "Узел";
 "Exit IP" = "Выходной IP";
 "Speed" = "Скорость";
-"Connected · TUN" = "Подключено · TUN";
-"Connected · System proxy" = "Подключено · Системный прокси";
+"Connected (TUN)" = "Подключено (TUN)";
+"Connected (System proxy)" = "Подключено (Системный прокси)";
 "Connecting…" = "Подключение…";
 "Connection failed" = "Не удалось подключиться";
 "Not connected" = "Не подключено";

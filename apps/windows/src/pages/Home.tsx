@@ -1,46 +1,24 @@
 // Card layout follows Clash Verge Rev (GPL-3.0): src/pages/home.tsx and src/components/home.
 import {
-  ArrowDownwardRounded,
-  ArrowUpwardRounded,
   ChevronRight,
-  CloudDownloadRounded,
-  CloudUploadRounded,
-  ComputerRounded,
-  DirectionsRounded,
-  DnsOutlined,
-  SettingsOutlined,
   HelpOutlineRounded,
-  EventOutlined,
-  InfoOutlined,
-  LanguageRounded,
-  LinkRounded,
-  LocationOnOutlined,
-  MemoryRounded,
-  MultipleStopRounded,
-  PublicRounded,
   Refresh,
-  RouterOutlined,
-  SignalWifi4Bar as SignalStrong,
+  SettingsOutlined,
   SpeedOutlined,
-  TroubleshootRounded,
-  UpdateOutlined,
-  VerifiedUserOutlined,
 } from '@mui/icons-material';
 import {
   alpha,
   Box,
   Button,
   ButtonBase,
-  Chip,
   Checkbox,
+  CircularProgress,
   FormControlLabel,
   FormGroup,
-  CircularProgress,
   Grid,
   IconButton,
   LinearProgress,
   MenuItem,
-  Paper,
   Stack,
   TextField,
   Tooltip,
@@ -49,13 +27,12 @@ import {
 } from '@mui/material';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useSnapshot } from 'valtio';
-import { DialogPresence, BaseDialog, BaseEmpty, EnhancedCard, Switch } from '../base';
+import { BaseDialog, BaseEmpty, BasePage, DialogPresence, EnhancedCard, Switch } from '../base';
+import { invoke } from '../ipc';
+import { HOME_CARDS, saveHomeCards, shownHomeCards } from '../lib/home-cards.js';
 import { formatAgo, formatBytes, formatDate, formatDelay, formatElapsed, formatRate, formatUsage, t } from '../lib/i18n.js';
 import { act, app, refreshExitIp, resolvedDelay, setMode, setRouteMode, testDelay, toggleEngine } from '../state/core';
 import { engine, loadOptions, settings, updateSettings } from '../state/settings';
-import { invoke } from '../ipc';
-import { HOME_CARDS, saveHomeCards, shownHomeCards } from '../lib/home-cards.js';
-import { BasePage } from '../base';
 
 const delayColor = (delay: number | null) =>
   delay == null ? 'text.secondary' : delay === 0 ? 'error.main' : delay < 300 ? 'success.main' : delay < 800 ? 'warning.main' : 'error.main';
@@ -81,12 +58,19 @@ function ProfileCard() {
   return (
     <EnhancedCard
       title={name}
-      icon={<CloudUploadRounded />}
-      iconColor="info"
       action={
-        <Button size="small" variant="outlined" endIcon={<ChevronRight fontSize="small" />} sx={{ borderRadius: 1.5 }} onClick={() => (app.page = 'profiles')}>
-          {t('nav.profiles')}
-        </Button>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+          {profile?.kind === 'subscription' && (
+            <Tooltip title={t('home.update')}>
+              <IconButton size="small" disabled={!!busy[`update:${profile.id}`]} onClick={() => act(`update:${profile.id}`, 'update_profile', { id: profile.id })}>
+                {busy[`update:${profile.id}`] ? <CircularProgress size={14} /> : <Refresh fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          )}
+          <Button size="small" variant="text" endIcon={<ChevronRight fontSize="small" />} onClick={() => (app.page = 'profiles')}>
+            {t('nav.profiles')}
+          </Button>
+        </Stack>
       }
     >
       {!profile ? (
@@ -100,46 +84,21 @@ function ProfileCard() {
         />
       ) : (
         <Stack spacing={1.25}>
-          {profile.url && (
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
-              <LinkRounded fontSize="small" color="action" />
-              <Typography variant="body2" color="text.secondary" noWrap>
-                {new URL(profile.url).host}
-              </Typography>
-            </Stack>
-          )}
-          {profile.updatedAt && (
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <UpdateOutlined fontSize="small" color="action" />
-              <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-                {t('home.updated', { ago: formatAgo(profile.updatedAt) })}
-              </Typography>
-              {profile.kind === 'subscription' && (
-                <Tooltip title={t('home.update')}>
-                  <IconButton size="small" disabled={!!busy[`update:${profile.id}`]} onClick={() => act(`update:${profile.id}`, 'update_profile', { id: profile.id })}>
-                    {busy[`update:${profile.id}`] ? <CircularProgress size={16} /> : <Refresh fontSize="small" />}
-                  </IconButton>
-                </Tooltip>
-              )}
-            </Stack>
-          )}
+          {profile.url && <InfoRow label={t('profiles.url')}>{new URL(profile.url).host}</InfoRow>}
+          {profile.updatedAt && <InfoRow label={t('home.update')}>{t('home.updated', { ago: formatAgo(profile.updatedAt) })}</InfoRow>}
           {usage && (
             <>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <SpeedOutlined fontSize="small" color="action" />
-                <Typography variant="body2" color="text.secondary">
+              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+                <Typography sx={{ fontSize: 13, lineHeight: '19px', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }} noWrap>
                   {formatUsage(used, usage.total)}
                 </Typography>
-              </Stack>
-              {usage.expire && (
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <EventOutlined fontSize="small" color="action" />
-                  <Typography variant="body2" color="text.secondary">
+                {usage.expire && (
+                  <Typography sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }} noWrap>
                     {t('profiles.expire', { date: formatDate(usage.expire) })}
                   </Typography>
-                </Stack>
-              )}
-              <LinearProgress variant="determinate" value={percent} color={percent > 90 ? 'error' : percent > 70 ? 'warning' : 'primary'} sx={{ height: 8, borderRadius: 4 }} />
+                )}
+              </Stack>
+              <LinearProgress variant="determinate" value={percent} color={percent > 90 ? 'error' : percent > 70 ? 'warning' : 'primary'} sx={{ height: 4, borderRadius: 2 }} />
             </>
           )}
         </Stack>
@@ -163,18 +122,16 @@ function CurrentProxyCard() {
   return (
     <EnhancedCard
       title={t('home.node')}
-      icon={<SignalStrong />}
-      iconColor="primary"
       action={
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
           {group && (
             <Tooltip title={t('home.test')}>
               <IconButton size="small" color="inherit" disabled={testing} onClick={() => testDelay(group.name)}>
-                {testing ? <CircularProgress size={18} /> : <SpeedOutlined />}
+                {testing ? <CircularProgress size={16} /> : <SpeedOutlined fontSize="small" />}
               </IconButton>
             </Tooltip>
           )}
-          <Button size="small" variant="outlined" endIcon={<ChevronRight fontSize="small" />} sx={{ borderRadius: 1.5 }} onClick={() => (app.page = 'proxies')}>
+          <Button size="small" variant="text" endIcon={<ChevronRight fontSize="small" />} onClick={() => (app.page = 'proxies')}>
             {t('nav.proxies')}
           </Button>
         </Stack>
@@ -184,28 +141,19 @@ function CurrentProxyCard() {
         <BaseEmpty text={running ? t('proxies.empty') : t('status.stopped')} />
       ) : (
         <Stack spacing={1.5}>
-          <Box
-            sx={({ palette }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              p: 1.25,
-              borderRadius: 1.5,
-              bgcolor: alpha(palette.primary.main, 0.05),
-              border: `1px solid ${alpha(palette.primary.main, 0.2)}`,
-            })}
-          >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography sx={{ fontWeight: 600 }} noWrap>
+              <Typography sx={{ fontSize: 15, lineHeight: '22px', fontWeight: 600 }} noWrap>
                 {node?.name ?? group.now ?? '—'}
               </Typography>
-              <Stack direction="row" spacing={0.75} sx={{ mt: 0.5 }}>
-                <Chip size="small" variant="outlined" label={group.kind} sx={{ height: 20, fontSize: 11 }} />
-                {node && <Chip size="small" variant="outlined" label={node.kind} sx={{ height: 20, fontSize: 11 }} />}
-              </Stack>
+              <Typography sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary' }} noWrap>
+                {[group.kind, node?.kind].filter(Boolean).join('  ')}
+              </Typography>
             </Box>
             {delay != null && (
-              <Typography sx={{ color: delayColor(delay), fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>{formatDelay(delay)}</Typography>
+              <Typography sx={{ color: delayColor(delay), fontSize: 14, lineHeight: '20px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                {formatDelay(delay)}
+              </Typography>
             )}
           </Box>
           <TextField
@@ -240,10 +188,10 @@ function CurrentProxyCard() {
               const d = resolvedDelay(n, groups);
               return (
                 <MenuItem key={n.name} value={n.name} sx={{ justifyContent: 'space-between', gap: 2 }}>
-                  <Typography noWrap sx={{ fontSize: 14 }}>
+                  <Typography noWrap sx={{ fontSize: 13 }}>
                     {n.name}
                   </Typography>
-                  {d != null && <Typography sx={{ color: delayColor(d), fontSize: 12 }}>{formatDelay(d)}</Typography>}
+                  {d != null && <Typography sx={{ color: delayColor(d), fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>{formatDelay(d)}</Typography>}
                 </MenuItem>
               );
             })}
@@ -254,157 +202,131 @@ function CurrentProxyCard() {
   );
 }
 
-function TabButton({ active, on, icon, label, onClick }: { active: boolean; on?: boolean; icon: ReactNode; label: string; onClick: () => void }) {
+function SegmentedButton({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
   return (
     <ButtonBase
       aria-pressed={active}
       onClick={onClick}
-      sx={{
+      sx={({ palette }) => ({
         cursor: 'pointer',
-        px: 2,
-        py: 1.2,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 1,
-        bgcolor: active ? 'primary.main' : 'background.paper',
-        color: active ? 'primary.contrastText' : 'text.primary',
-        borderRadius: 1.5,
+        px: 1.5,
+        py: 0.75,
         flex: 1,
-        maxWidth: 160,
-        transition: 'all 0.2s ease-in-out',
-        position: 'relative',
-        '&:hover': { transform: 'translateY(-1px)' },
-        '&:active': { transform: 'translateY(1px)' },
-        '&::after': active
-          ? { content: '""', position: 'absolute', bottom: -9, left: '50%', width: 2, height: 9, bgcolor: 'primary.main', transform: 'translateX(-50%)' }
-          : {},
-      }}
+        borderRadius: 1.25,
+        bgcolor: active ? (palette.mode === 'light' ? '#FFFFFF' : 'rgba(255,255,255,0.14)') : 'transparent',
+        color: active ? 'text.primary' : 'text.secondary',
+        boxShadow: active ? (palette.mode === 'light' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none') : 'none',
+        transition: 'background-color 0.15s ease',
+      })}
     >
-      {icon}
-      <Typography variant="body2" sx={{ fontWeight: active ? 600 : 400 }} noWrap>
+      <Typography sx={{ fontSize: 13, lineHeight: '19px', fontWeight: active ? 600 : 400 }} noWrap>
         {label}
       </Typography>
-      {on && <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: active ? '#fff' : 'success.main', position: 'absolute', top: 6, right: 6 }} />}
     </ButtonBase>
-  );
-}
-
-function Description({ children }: { children: ReactNode }) {
-  return (
-    <Typography
-      variant="caption"
-      component="div"
-      sx={{
-        width: '95%',
-        mx: 'auto',
-        my: 1,
-        textAlign: 'center',
-        color: 'text.secondary',
-        p: 0.8,
-        borderRadius: 1,
-        border: 1,
-        borderColor: 'primary.main',
-        bgcolor: 'background.paper',
-        wordBreak: 'break-word',
-      }}
-    >
-      {children}
-    </Typography>
   );
 }
 
 function NetworkCard() {
   const { status, busy, connectedAt } = useSnapshot(app);
-  const theme = useTheme();
   const state = status?.engine.state ?? 'stopped';
   const running = state === 'running';
   const connecting = state === 'starting' || (!!busy.engine && !running);
   const now = useNow(!!connectedAt);
   const route = status?.routeMode ?? 'systemProxy';
-  const text = running
-    ? `${t('status.running')} · ${formatElapsed(now - (connectedAt ?? now))}`
+  const statusLabel = running
+    ? t('status.running')
     : connecting
       ? t('status.starting')
       : state === 'failed'
         ? `${t('status.failed')}: ${status.engine.message}`
         : t('status.stopped');
   return (
-    <EnhancedCard title={t('home.route')} icon={<DnsOutlined />} iconColor="primary">
-      <Stack direction="row" spacing={1} sx={{ justifyContent: 'center' }}>
-        <TabButton active={route === 'systemProxy'} on={running && route === 'systemProxy'} icon={<ComputerRounded fontSize="small" />} label={t('route.systemProxy')} onClick={() => route !== 'systemProxy' && setRouteMode('systemProxy')} />
-        <TabButton active={route === 'tun'} on={running && route === 'tun'} icon={<TroubleshootRounded fontSize="small" />} label={t('route.tun')} onClick={() => route !== 'tun' && setRouteMode('tun')} />
+    <EnhancedCard title={t('home.route')}>
+      <Stack spacing={1.5}>
+        <Box
+          sx={({ palette }) => ({
+            display: 'flex',
+            p: '3px',
+            borderRadius: 1.5,
+            bgcolor: palette.mode === 'light' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)',
+          })}
+        >
+          <SegmentedButton active={route === 'systemProxy'} label={t('route.systemProxy')} onClick={() => route !== 'systemProxy' && setRouteMode('systemProxy')} />
+          <SegmentedButton active={route === 'tun'} label={t('route.tun')} onClick={() => route !== 'tun' && setRouteMode('tun')} />
+        </Box>
+        <InfoRow label={statusLabel}>
+          <span className="selectable" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {running ? formatElapsed(now - (connectedAt ?? now)) : '—'}
+          </span>
+        </InfoRow>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pt: 0.5, borderTop: 1, borderColor: 'divider' }}>
+          <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>
+            {running || connecting ? t('home.disconnect') : state === 'failed' ? t('home.reconnect') : t('home.connect')}
+          </Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            {connecting && <CircularProgress size={14} />}
+            <Switch edge="end" slotProps={{ input: { 'aria-label': running ? t('home.disconnect') : t('home.connect') } }} checked={running || connecting} disabled={connecting} onChange={toggleEngine} />
+          </Stack>
+        </Box>
       </Stack>
-      <Description>
-        <span className="selectable">{text}</span>
-      </Description>
-      <Box sx={{ p: 1, pl: 1.5, bgcolor: alpha(theme.palette.primary.main, 0.04), borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          {route === 'tun' ? <TroubleshootRounded color={running ? 'primary' : 'disabled'} /> : <ComputerRounded color={running ? 'primary' : 'disabled'} />}
-          <Typography sx={{ fontSize: 15 }}>{running || connecting ? t('home.disconnect') : state === 'failed' ? t('home.reconnect') : t('home.connect')}</Typography>
-        </Stack>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          {connecting && <CircularProgress size={16} />}
-          <Switch edge="end" slotProps={{ input: { 'aria-label': running ? t('home.disconnect') : t('home.connect') } }} checked={running || connecting} disabled={connecting} onChange={toggleEngine} />
-        </Stack>
-      </Box>
     </EnhancedCard>
   );
 }
 
-const MODES = [
-  ['rule', <MultipleStopRounded fontSize="small" />],
-  ['global', <LanguageRounded fontSize="small" />],
-  ['direct', <DirectionsRounded fontSize="small" />],
-] as const;
+const MODES = ['rule', 'global', 'direct'] as const;
 
 function ModeCard() {
   const { status } = useSnapshot(app);
   const mode = status?.mode ?? 'rule';
   return (
-    <EnhancedCard title={t('home.mode')} icon={<RouterOutlined />} iconColor="info">
-      <Stack direction="row" spacing={1} sx={{ justifyContent: 'center', py: 1 }}>
-        {MODES.map(([id, icon]) => (
-          <TabButton key={id} active={mode === id} icon={icon} label={t(`mode.${id}`)} onClick={() => mode !== id && setMode(id)} />
+    <EnhancedCard title={t('home.mode')}>
+      <Box
+        sx={({ palette }) => ({
+          display: 'flex',
+          p: '3px',
+          borderRadius: 1.5,
+          bgcolor: palette.mode === 'light' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)',
+        })}
+      >
+        {MODES.map((id) => (
+          <SegmentedButton key={id} active={mode === id} label={t(`mode.${id}`)} onClick={() => mode !== id && setMode(id)} />
         ))}
-      </Stack>
-      <Description>{t(`modeHint.${mode}`)}</Description>
+      </Box>
     </EnhancedCard>
   );
 }
 
-function StatBox({ icon, label, value, unit, color, onClick }: { icon: ReactNode; label: string; value: string; unit: string; color: 'primary' | 'secondary' | 'error' | 'warning' | 'info' | 'success'; onClick?: () => void }) {
+function StatBox({ label, value, unit, onClick }: { label: string; value: string; unit: string; onClick?: () => void }) {
   return (
-    <Paper
-      elevation={0}
+    <Box
       onClick={onClick}
-      sx={({ palette }) => ({
+      sx={{
         display: 'flex',
-        alignItems: 'center',
-        borderRadius: 2,
-        bgcolor: alpha(palette[color].main, 0.05),
-        border: `1px solid ${alpha(palette[color].main, 0.15)}`,
-        p: 1,
+        flexDirection: 'column',
+        gap: 0.25,
+        px: 1.5,
+        py: 1,
+        borderRadius: 1.5,
+        border: 1,
+        borderColor: 'divider',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'all 0.2s ease-in-out',
-        '&:hover': onClick ? { bgcolor: alpha(palette[color].main, 0.1) } : {},
-      })}
+        '&:hover': onClick ? { bgcolor: 'action.hover' } : undefined,
+      }}
     >
-      <Box sx={{ mr: 1, ml: 0.5, display: 'flex', color: `${color}.main` }}>{icon}</Box>
-      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Typography variant="caption" color="text.secondary" noWrap component="div">
-          {label}
+      <Typography sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary' }} noWrap>
+        {label}
+      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5 }}>
+        <Typography sx={{ fontSize: 16, lineHeight: '22px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }} noWrap>
+          {value}
         </Typography>
-        <Box sx={{ display: 'flex', alignItems: 'baseline' }}>
-          <Typography variant="body1" sx={{ fontWeight: 'bold', mr: 0.5 }} noWrap>
-            {value}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
+        {unit && (
+          <Typography sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary' }}>
             {unit}
           </Typography>
-        </Box>
+        )}
       </Box>
-    </Paper>
+    </Box>
   );
 }
 
@@ -500,28 +422,28 @@ function TrafficCard() {
   const [downTotal, downTotalUnit] = split(formatBytes(totals?.downloadTotal ?? 0));
   const [used, usedUnit] = split(formatBytes(memory));
   return (
-    <EnhancedCard title={t('home.traffic')} icon={<SpeedOutlined />} iconColor="secondary">
-      <Grid container spacing={1} columns={12}>
+    <EnhancedCard title={t('home.traffic')}>
+      <Grid container spacing={1.25} columns={12}>
         <Grid size={12}>
           <TrafficChart />
         </Grid>
         <Grid size={{ xs: 6, md: 4 }}>
-          <StatBox icon={<ArrowUpwardRounded fontSize="small" />} label={t('traffic.upload')} value={up} unit={`${upUnit}/s`} color="secondary" />
+          <StatBox label={t('traffic.upload')} value={up} unit={`${upUnit}/s`} />
         </Grid>
         <Grid size={{ xs: 6, md: 4 }}>
-          <StatBox icon={<ArrowDownwardRounded fontSize="small" />} label={t('traffic.download')} value={down} unit={`${downUnit}/s`} color="primary" />
+          <StatBox label={t('traffic.download')} value={down} unit={`${downUnit}/s`} />
         </Grid>
         <Grid size={{ xs: 6, md: 4 }}>
-          <StatBox icon={<LinkRounded fontSize="small" />} label={t('home.connections')} value={String(totals?.activeCount ?? 0)} unit="" color="success" onClick={() => (app.page = 'connections')} />
+          <StatBox label={t('home.connections')} value={String(totals?.activeCount ?? 0)} unit="" onClick={() => (app.page = 'connections')} />
         </Grid>
         <Grid size={{ xs: 6, md: 4 }}>
-          <StatBox icon={<CloudUploadRounded fontSize="small" />} label={t('home.uploaded')} value={upTotal} unit={upTotalUnit} color="secondary" />
+          <StatBox label={t('home.uploaded')} value={upTotal} unit={upTotalUnit} />
         </Grid>
         <Grid size={{ xs: 6, md: 4 }}>
-          <StatBox icon={<CloudDownloadRounded fontSize="small" />} label={t('home.downloaded')} value={downTotal} unit={downTotalUnit} color="primary" />
+          <StatBox label={t('home.downloaded')} value={downTotal} unit={downTotalUnit} />
         </Grid>
         <Grid size={{ xs: 6, md: 4 }}>
-          <StatBox icon={<MemoryRounded fontSize="small" />} label={t('traffic.memory')} value={used} unit={usedUnit} color="error" />
+          <StatBox label={t('traffic.memory')} value={used} unit={usedUnit} />
         </Grid>
       </Grid>
     </EnhancedCard>
@@ -531,10 +453,10 @@ function TrafficCard() {
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 2, minHeight: 24 }}>
-      <Typography variant="body2" color="text.secondary" noWrap>
+      <Typography sx={{ fontSize: 13, lineHeight: '19px', color: 'text.secondary' }} noWrap>
         {label}
       </Typography>
-      <Typography variant="body2" component="div" className="selectable" noWrap sx={{ fontWeight: 500, minWidth: 0 }}>
+      <Typography component="div" className="selectable" noWrap sx={{ fontSize: 13, lineHeight: '19px', fontWeight: 500, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}>
         {children}
       </Typography>
     </Stack>
@@ -546,23 +468,24 @@ function IpCard() {
   return (
     <EnhancedCard
       title={t('home.exitIp')}
-      icon={<LocationOnOutlined />}
-      iconColor="info"
       action={
         <Tooltip title={t('home.refresh')}>
           <IconButton size="small" disabled={exitIpLoading} onClick={() => refreshExitIp()}>
-            {exitIpLoading ? <CircularProgress size={18} /> : <Refresh />}
+            {exitIpLoading ? <CircularProgress size={16} /> : <Refresh fontSize="small" />}
           </IconButton>
         </Tooltip>
       }
     >
-      <Stack spacing={1}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <PublicRounded color="primary" />
-          <Typography className="selectable" sx={{ fontSize: 18, fontWeight: 600, fontFamily: 'monospace' }}>
+      <Stack spacing={1.25}>
+        <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', gap: 1 }}>
+          <Typography className="selectable" sx={{ fontSize: 16, lineHeight: '22px', fontWeight: 600, fontFamily: 'monospace', fontVariantNumeric: 'tabular-nums' }}>
             {exitIp?.ip ?? '—'}
           </Typography>
-          {exitIp?.country && <Chip size="small" label={exitIp.country} sx={{ height: 22 }} />}
+          {exitIp?.country && (
+            <Typography sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary' }}>
+              {exitIp.country}
+            </Typography>
+          )}
         </Stack>
         <InfoRow label={t('home.lan')}>{lan ? lan.ip : '—'}</InfoRow>
         {lan?.interface && <InfoRow label={t('home.interface')}>{lan.interface}</InfoRow>}
@@ -588,20 +511,18 @@ function WhitelistCard() {
   return (
     <EnhancedCard
       title={t('home.whitelist')}
-      icon={<VerifiedUserOutlined />}
-      iconColor={whitelist.enabled && issues ? 'warning' : 'success'}
       action={
-        <Button size="small" variant="outlined" endIcon={<ChevronRight fontSize="small" />} sx={{ borderRadius: 1.5 }} onClick={() => (app.page = 'whitelist')}>
+        <Button size="small" variant="text" endIcon={<ChevronRight fontSize="small" />} onClick={() => (app.page = 'whitelist')}>
           {t('nav.whitelist')}
         </Button>
       }
     >
-      <Stack spacing={1}>
+      <Stack spacing={1.25}>
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography sx={{ fontSize: 15 }}>{t('whitelist.enabled')}</Typography>
+          <Typography sx={{ fontSize: 14, lineHeight: '20px' }}>{t('whitelist.enabled')}</Typography>
           <Switch edge="end" checked={whitelist.enabled} disabled={!!busy['wl:enabled']} onChange={(_, enabled) => act('wl:enabled', 'set_whitelist_enabled', { enabled })} />
         </Stack>
-        <Typography variant="body2" color={whitelist.enabled && issues ? 'warning.main' : 'text.secondary'}>
+        <Typography sx={{ fontSize: 13, lineHeight: '19px', color: whitelist.enabled && issues ? 'warning.main' : 'text.secondary' }}>
           {summary}
         </Typography>
       </Stack>
@@ -617,8 +538,8 @@ function AppInfoCard() {
     if (!engine.options) loadOptions().catch(() => {});
   }, []);
   return (
-    <EnhancedCard title={t('home.info')} icon={<InfoOutlined />} iconColor="warning">
-      <Stack spacing={1}>
+    <EnhancedCard title={t('home.info')}>
+      <Stack spacing={1.25}>
         <InfoRow label={t('tools.version')}>{version}</InfoRow>
         <InfoRow label={t('home.mixedPort')}>{options?.mixedPort ?? '—'}</InfoRow>
         <InfoRow label={t('home.uptime')}>{connectedAt ? formatElapsed(now - connectedAt) : '—'}</InfoRow>

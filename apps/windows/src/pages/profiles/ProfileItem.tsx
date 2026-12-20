@@ -22,24 +22,24 @@ const tip = (profile: any) =>
     profile.kind === 'subscription' && profile.autoUpdate && t('profiles.autoUpdateEvery', { hours: profile.updateHours }),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join('  ');
 
 const round = keyframes`from { transform: rotate(0deg); } to { transform: rotate(360deg); }`;
 
 const ProfileBox = styled(Box)(({ theme, 'aria-selected': selected }) => {
-  const { mode, primary, text } = theme.palette;
+  const { mode, primary, text, divider } = theme.palette;
   return {
     position: 'relative',
     display: 'block',
     cursor: 'pointer',
     textAlign: 'left',
-    padding: '8px 16px',
+    padding: '10px 14px',
     boxSizing: 'border-box',
-    backgroundColor: theme.palette.surface.card,
+    backgroundColor: selected ? alpha(primary.main, mode === 'light' ? 0.08 : 0.18) : theme.palette.surface.card,
+    border: `1px solid ${selected ? alpha(primary.main, 0.45) : divider}`,
     width: '100%',
-    ...(selected && { borderLeft: `3px solid ${primary.main}`, width: 'calc(100% + 3px)', marginLeft: '-3px' }),
     borderRadius: 8,
-    color: mode === 'light' ? text.secondary : alpha(text.secondary, 0.65),
+    color: mode === 'light' ? text.secondary : alpha(text.secondary, 0.72),
     '& h2': { color: selected ? primary.main : text.primary },
   };
 });
@@ -112,7 +112,7 @@ export const ProfileItem = memo(function ProfileItem(props: Props) {
           if (!activating) props.onSelect(profile);
         }}
         aria-selected={profile.selected}
-        aria-label={`${t('profiles.use')} · ${name}`}
+        aria-label={`${t('profiles.use')} ${name}`}
         onClick={() => !activating && props.onSelect(profile)}
         onContextMenu={(event) => menu(event, { top: event.clientY, left: event.clientX })}
       >

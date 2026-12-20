@@ -5,9 +5,6 @@ export default {
     'settings.globalRules': '全局规则',
 
     'home.cards': '首页卡片',
-    'modeHint.rule': '按规则分流：命中规则的流量走对应的代理或直连',
-    'modeHint.global': '全部流量都走所选的代理节点',
-    'modeHint.direct': '全部流量直连，不经过代理',
     'home.uploaded': '上传量',
     'home.downloaded': '下载量',
     'home.interface': '网卡',
@@ -21,9 +18,6 @@ export default {
     'settings.globalRules': 'Global Rules',
 
     'home.cards': 'Home cards',
-    'modeHint.rule': 'Routes each connection by the rules: matching traffic goes to its proxy or directly',
-    'modeHint.global': 'Sends all traffic through the selected proxy',
-    'modeHint.direct': 'Connects everything directly, without a proxy',
     'home.uploaded': 'Uploaded',
     'home.downloaded': 'Downloaded',
     'home.interface': 'Interface',
@@ -37,9 +31,6 @@ export default {
     'settings.globalRules': 'グローバルルール',
 
     'home.cards': 'ホームのカード',
-    'modeHint.rule': 'ルールに従って振り分けます。一致した通信は対応するプロキシまたは直接接続を使います',
-    'modeHint.global': 'すべての通信を選択したプロキシに送ります',
-    'modeHint.direct': 'すべての通信をプロキシなしで直接接続します',
     'home.uploaded': 'アップロード量',
     'home.downloaded': 'ダウンロード量',
     'home.interface': 'インターフェース',
@@ -53,9 +44,6 @@ export default {
     'settings.globalRules': 'Глобальные правила',
 
     'home.cards': 'Карточки главной страницы',
-    'modeHint.rule': 'Маршрутизация по правилам: совпавший трафик идёт через свой прокси или напрямую',
-    'modeHint.global': 'Весь трафик идёт через выбранный прокси',
-    'modeHint.direct': 'Весь трафик идёт напрямую, без прокси',
     'home.uploaded': 'Отправлено',
     'home.downloaded': 'Получено',
     'home.interface': 'Интерфейс',

@@ -58,7 +58,7 @@ import io.github.yuuukicreation.po0clash.R
 import java.text.DateFormat
 import java.util.Date
 
-val cardShape = RoundedCornerShape(24.dp)
+val cardShape = RoundedCornerShape(16.dp)
 val LocalDashboardStyle = staticCompositionLocalOf { false }
 
 /** FlClash's card: a low surface inside a hairline, or the selection colors inside a primary one. */
@@ -74,7 +74,7 @@ fun AppCard(
 ) {
     val colors = palette
     val dashboard = LocalDashboardStyle.current
-    val shape = if (dashboard) RoundedCornerShape(34.dp) else corner?.let { RoundedCornerShape(it) } ?: cardShape
+    val shape = if (dashboard) RoundedCornerShape(22.dp) else corner?.let { RoundedCornerShape(it) } ?: cardShape
     val fill by animateColorAsState(
         when {
             selected -> colors.sel
@@ -93,10 +93,10 @@ fun AppCard(
         tween(150),
         label = "cardEdge",
     )
-    Surface(modifier, shape = shape, color = fill, shadowElevation = if (dashboard) 4.dp else 0.dp) {
+    Surface(modifier, shape = shape, color = fill, shadowElevation = if (dashboard) 2.dp else 0.dp) {
         Column(
             (if (dashboard) Modifier.fillMaxSize() else Modifier)
-                .then(if (selected) Modifier.border(1.dp, edge, shape) else Modifier)
+                .then(if (selected) Modifier.border(1.dp, edge, shape) else Modifier.border(0.5.dp, edge, shape))
                 .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier),
             content = content,
         )

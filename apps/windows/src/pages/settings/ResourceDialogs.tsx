@@ -66,7 +66,7 @@ export function GeoDialog({ onClose }: DialogProps) {
           <DialogRow key={file.name} label={<span className="selectable">{file.name}</span>}>
             <Typography variant="body2" color="text.secondary" noWrap>
               {file.size != null ? formatBytes(file.size) : t('opt.notDownloaded')}
-              {file.modified ? ` · ${formatTime(file.modified)}` : ''}
+              {file.modified ? `  ${formatTime(file.modified)}` : ''}
             </Typography>
           </DialogRow>
         ))}

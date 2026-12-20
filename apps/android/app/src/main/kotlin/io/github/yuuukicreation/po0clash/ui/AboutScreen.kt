@@ -79,7 +79,7 @@ private fun AboutPage(vm: AppViewModel, onBack: () -> Unit, onLicenses: () -> Un
             SectionHeader(stringResource(R.string.credits))
             NavRow(stringResource(R.string.upstream_client), "chen08209/FlClash") { uri.openUri(UPSTREAM) }
             NavRow(stringResource(R.string.engine), "mihomo") { uri.openUri(MIHOMO) }
-            ValueRow(stringResource(R.string.upstream_contributors), "June2 · Arue")
+            ValueRow(stringResource(R.string.upstream_contributors), "June2, Arue")
             NavRow(stringResource(R.string.licenses), onClick = onLicenses)
         }
     }

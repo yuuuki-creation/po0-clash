@@ -1,34 +1,21 @@
-import { DeleteRounded, EditRounded, PushPinRounded } from '@mui/icons-material';
-import { Alert, alpha, Box, Button, Chip, IconButton, MenuItem, Select, styled, TextField, Typography } from '@mui/material';
+import { DeleteRounded, EditRounded } from '@mui/icons-material';
+import { Alert, Box, Button, IconButton, MenuItem, Select, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useSnapshot } from 'valtio';
 import { BaseDialog, BaseEmpty, BasePage, Switch } from '../base';
 import { formatAgo, formatTime, t } from '../lib/i18n.js';
 import { act, app, notify } from '../state/core';
 
-const outcomeColor: Record<string, 'success' | 'warning' | 'error' | 'default'> = {
-  applied: 'success',
-  notApplied: 'warning',
-  disabled: 'default',
-  rejected: 'error',
-  error: 'error',
+const outcomeColor: Record<string, string> = {
+  applied: 'success.main',
+  notApplied: 'warning.main',
+  disabled: 'text.secondary',
+  rejected: 'error.main',
+  error: 'error.main',
 };
 
 const UNITS = ['sec', 'min', 'hour'] as const;
 type Unit = (typeof UNITS)[number];
-
-const KindBox = styled('span')(({ theme }) => ({
-  display: 'inline-block',
-  border: '1px solid',
-  borderColor: alpha(theme.palette.secondary.main, 0.5),
-  color: alpha(theme.palette.secondary.main, 0.8),
-  borderRadius: 4,
-  fontSize: 10,
-  padding: '0 4px',
-  lineHeight: 1.4,
-  textTransform: 'uppercase',
-  flexShrink: 0,
-}));
 
 function splitInterval(secs: number): { amount: string; unit: Unit } {
   const value = Number.isFinite(secs) && secs > 0 ? Math.round(secs) : 5;
@@ -75,68 +62,92 @@ function Entry({
   const outcome = !enabled ? 'disabled' : result?.outcome;
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1, px: 2, py: 1.25, borderRadius: 2, bgcolor: 'surface.card' }}>
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 2,
+        mb: 1,
+        px: 2,
+        py: 1.25,
+        borderRadius: 2,
+        bgcolor: 'surface.card',
+        border: 1,
+        borderColor: 'divider',
+      }}
+    >
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <KindBox>{entry.kind}</KindBox>
-          {entry.kind === 'po0' && entry.slot != null && (
-            <Chip
-              size="small"
-              variant="outlined"
-              icon={<PushPinRounded sx={{ fontSize: 14 }} />}
-              label={entry.slot}
-              title={t('whitelist.slotBadge', { slot: entry.slot })}
-            />
-          )}
-          <Typography variant="subtitle1" noWrap title={entry.name || entry.label} sx={{ minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0 }}>
+          <Typography noWrap title={entry.name || entry.label} sx={{ fontSize: 14, lineHeight: '20px', fontWeight: 500, minWidth: 0 }}>
             {entry.name || entry.label}
           </Typography>
+          <Typography sx={{ fontSize: 11, lineHeight: '16px', color: 'text.secondary', textTransform: 'uppercase', flexShrink: 0 }}>
+            {entry.kind}
+          </Typography>
+          {entry.kind === 'po0' && entry.slot != null && (
+            <Typography title={t('whitelist.slotBadge', { slot: entry.slot })} sx={{ fontSize: 11, lineHeight: '16px', color: 'text.secondary', flexShrink: 0 }}>
+              #{entry.slot}
+            </Typography>
+          )}
         </Box>
-        <Typography variant="body2" color="text.secondary" noWrap sx={{ mt: 0.25 }}>
-          {[
-            entry.kind === 'po0' ? formatInterval(entry.intervalSecs ?? 5) : '',
-            entry.name ? entry.label : '',
-            enabled && result ? t('whitelist.checked', { ago: formatAgo(result.at) }) : '',
-          ]
-            .filter(Boolean)
-            .join(' · ') || ' '}
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.25, minWidth: 0 }}>
+          {entry.kind === 'po0' && (
+            <Typography sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary', flexShrink: 0 }}>
+              {formatInterval(entry.intervalSecs ?? 5)}
+            </Typography>
+          )}
+          {entry.name && (
+            <Typography noWrap sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary' }}>
+              {entry.label}
+            </Typography>
+          )}
+          {enabled && result && (
+            <Typography noWrap sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary', flexShrink: 0 }}>
+              {t('whitelist.checked', { ago: formatAgo(result.at) })}
+            </Typography>
+          )}
+        </Box>
         {result?.message && (
           <Typography
             className="selectable"
-            variant="body2"
-            sx={{ color: result.outcome === 'applied' ? 'warning.main' : 'error.main', mt: 0.25, overflowWrap: 'anywhere' }}
+            sx={{ fontSize: 12, lineHeight: '18px', color: result.outcome === 'applied' ? 'warning.main' : 'error.main', mt: 0.25, overflowWrap: 'anywhere' }}
           >
             {result.message}
           </Typography>
         )}
       </Box>
       {enabled && result?.ip && (
-        <Typography className="selectable" variant="body2" sx={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+        <Typography className="selectable" sx={{ fontSize: 13, lineHeight: '19px', flexShrink: 0, fontFamily: 'monospace', fontVariantNumeric: 'tabular-nums' }}>
           {result.ip}
         </Typography>
       )}
-      <Chip
-        size="small"
-        variant="outlined"
-        color={outcome ? outcomeColor[outcome] : 'default'}
+      <Typography
         title={enabled && result ? formatTime(result.at) : undefined}
-        label={outcome ? t(`outcome.${outcome}`) : t('whitelist.pending')}
-        sx={{ flexShrink: 0 }}
-      />
-      <IconButton size="small" color="inherit" title={t('whitelist.edit')} aria-label={t('whitelist.edit')} onClick={() => onEdit(entry)}>
-        <EditRounded fontSize="small" />
-      </IconButton>
-      <IconButton
-        size="small"
-        color="inherit"
-        disabled={busy}
-        title={t('whitelist.remove')}
-        aria-label={t('whitelist.remove')}
-        onClick={() => onRemove(entry)}
+        sx={{
+          fontSize: 12,
+          lineHeight: '18px',
+          fontWeight: 500,
+          color: outcome ? outcomeColor[outcome] : 'text.secondary',
+          flexShrink: 0,
+        }}
       >
-        <DeleteRounded fontSize="small" />
-      </IconButton>
+        {outcome ? t(`outcome.${outcome}`) : t('whitelist.pending')}
+      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
+        <IconButton size="small" color="inherit" title={t('whitelist.edit')} aria-label={t('whitelist.edit')} onClick={() => onEdit(entry)}>
+          <EditRounded fontSize="small" />
+        </IconButton>
+        <IconButton
+          size="small"
+          color="inherit"
+          disabled={busy}
+          title={t('whitelist.remove')}
+          aria-label={t('whitelist.remove')}
+          onClick={() => onRemove(entry)}
+        >
+          <DeleteRounded fontSize="small" />
+        </IconButton>
+      </Box>
     </Box>
   );
 }
@@ -267,7 +278,7 @@ export default function Whitelist() {
       >
         {editing && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            {editing.kind} · {editing.label}
+            {editing.kind.toUpperCase()} {editing.label}
           </Typography>
         )}
         <TextField

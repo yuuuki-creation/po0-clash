@@ -201,8 +201,9 @@ internal fun BottomNav(items: List<Page>, selected: Page, labels: Boolean, modif
         Surface(
             Modifier.widthIn(max = width).height(62.dp),
             shape = CircleShape,
-            color = colors.card,
-            shadowElevation = 12.dp,
+            color = colors.card.copy(alpha = 0.94f),
+            border = androidx.compose.foundation.BorderStroke(0.5.dp, colors.line),
+            shadowElevation = 10.dp,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp).pointerInput(items) {
                 var dragX = 0f

@@ -45,8 +45,8 @@ export async function run(key: string, command: string, args?: Record<string, un
 
 export function SettingList({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <List>
-      <ListSubheader disableSticky sx={{ background: 'transparent', fontSize: 16, fontWeight: 700, color: 'text.primary' }}>
+    <List dense>
+      <ListSubheader disableSticky sx={{ background: 'transparent', fontSize: 13, lineHeight: '19px', fontWeight: 600, color: 'text.secondary', py: 1 }}>
         {title}
       </ListSubheader>
       {children}

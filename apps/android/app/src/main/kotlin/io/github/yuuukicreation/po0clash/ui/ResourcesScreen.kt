@@ -98,7 +98,7 @@ private fun ProviderRow(provider: Provider, busy: Boolean, onUpdate: () -> Unit)
                 stringResource(R.string.item_count, provider.count.toInt()),
                 provider.updatedAt?.let { relativeTime(it) },
             )
-            Text(detail.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail.joinToString("  "), style = MaterialTheme.typography.bodyMedium, color = colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             provider.usage?.takeIf { it.total > 0u }?.let { usage ->
                 Text(
                     stringResource(R.string.usage, bytes(usage.upload + usage.download), bytes(usage.total)),

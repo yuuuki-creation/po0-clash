@@ -130,7 +130,7 @@ function MatchDialog({
           {result.host && <Typography variant="body2">{result.host}</Typography>}
           {raw && (
             <Typography variant="body2">
-              {result.ruleIndex >= 0 ? `${t('rules.matchIndex', { n: result.ruleIndex + 1 })} · ` : ''}
+              {result.ruleIndex >= 0 ? `${t('rules.matchIndex', { n: result.ruleIndex + 1 })} ` : ''}
               {raw}
             </Typography>
           )}
@@ -144,7 +144,9 @@ function MatchDialog({
           )}
           <Typography variant="body2" color="text.secondary">
             {t('rules.matchMode')} {result.mode}
-            {result.resolved && result.destinationIp ? ` · ${result.destinationIp}` : ` · ${t('rules.matchUnresolved')}`}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {result.resolved && result.destinationIp ? result.destinationIp : t('rules.matchUnresolved')}
           </Typography>
           {result.matchFallback && (
             <Typography variant="body2" color="text.secondary">

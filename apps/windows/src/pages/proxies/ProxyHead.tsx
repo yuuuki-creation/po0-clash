@@ -45,7 +45,7 @@ export const ProxyHead = memo(function ProxyHead(props: Props) {
       <IconButton
         size="small"
         color="inherit"
-        title={`${t('proxies.sort')} · ${t(`sort.${SORTS.includes(sort) ? sort : 'profile'}`)}`}
+        title={`${t('proxies.sort')} ${t(`sort.${SORTS.includes(sort) ? sort : 'profile'}`)}`}
         onClick={() => props.onSort(SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length])}
       >
         <SortIcon fontSize="inherit" />

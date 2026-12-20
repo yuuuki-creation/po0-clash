@@ -288,21 +288,37 @@ final class AppModel: ObservableObject {
 
     func testDelay(_ group: String) {
         guard let client, !testingGroups.contains(group) else { return }
+        let nodes = groups.first(where: { $0.name == group })?.nodes.map(\.name) ?? []
+        guard !nodes.isEmpty else { return }
         let profile = status?.profileId
         testingGroups.insert(group)
         Task {
             defer { testingGroups.remove(group) }
-            do {
-                let tested = try await client.testDelay(group)
-                guard profile == status?.profileId else { return }
-                for node in tested.nodes {
-                    if let delay = node.delay { measuredDelays[node.name] = delay }
+            let concurrency = min(6, nodes.count)
+            var nextIndex = concurrency
+            await withTaskGroup(of: (String, UInt32).self) { taskGroup in
+                for name in nodes.prefix(concurrency) {
+                    taskGroup.addTask {
+                        let delay = (try? await client.testNodeDelay(name)) ?? 0
+                        return (name, delay)
+                    }
                 }
-                groups = groups.map { current in
-                    withMeasuredDelays(current.name == group ? tested : current)
+                for await (name, delay) in taskGroup {
+                    guard profile == status?.profileId else {
+                        taskGroup.cancelAll()
+                        return
+                    }
+                    measuredDelays[name] = delay
+                    groups = groups.map { withMeasuredDelays($0) }
+                    if nextIndex < nodes.count {
+                        let nextName = nodes[nextIndex]
+                        nextIndex += 1
+                        taskGroup.addTask {
+                            let d = (try? await client.testNodeDelay(nextName)) ?? 0
+                            return (nextName, d)
+                        }
+                    }
                 }
-            } catch {
-                notice = describe(error)
             }
         }
     }

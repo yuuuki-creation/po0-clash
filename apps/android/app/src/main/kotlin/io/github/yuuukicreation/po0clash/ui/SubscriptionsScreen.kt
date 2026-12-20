@@ -249,7 +249,7 @@ private fun ProfileMeta(profile: Profile) {
         }
         val expire = usage.expire?.takeIf { it > 0 }?.let { date(it) }
         Text(
-            listOfNotNull("${bytes(used)} / ${bytes(usage.total)}", expire).joinToString(" · "),
+            listOfNotNull("${bytes(used)} / ${bytes(usage.total)}", expire).joinToString("  "),
             style = MaterialTheme.typography.labelMedium.tabular(),
             color = tint,
             maxLines = 1,

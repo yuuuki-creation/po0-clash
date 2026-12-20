@@ -104,7 +104,7 @@ private fun EntryRow(entry: WhitelistEntry, enabled: Boolean, checking: Boolean,
         listOfNotNull(
             entry.slot?.let { stringResource(R.string.whitelist_slot_badge, it.toInt()) },
             intervalText(entry.intervalSecs.toInt()),
-        ).joinToString(" · ")
+        ).joinToString("  ")
     } else {
         null
     }
@@ -157,13 +157,13 @@ private fun EntryEditor(entry: WhitelistEntry?, vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (entry != null) {
-            Text("${entry.kindLabel()} · ${entry.label}", style = MaterialTheme.typography.bodyLarge)
+            Text("${entry.kindLabel()}  ${entry.label}", style = MaterialTheme.typography.bodyLarge)
             val result = entry.result
             Text(
                 if (result == null) {
                     stringResource(R.string.whitelist_pending)
                 } else {
-                    listOfNotNull(stringResource(outcomeLabel(result.outcome)), result.ip, relativeTime(result.at)).joinToString(" · ")
+                    listOfNotNull(stringResource(outcomeLabel(result.outcome)), result.ip, relativeTime(result.at)).joinToString("  ")
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.ink2,

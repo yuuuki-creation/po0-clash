@@ -82,7 +82,7 @@ export function OverrideDialog({ id, title, onClose }: Props) {
   return (
     <BaseDialog
       open
-      title={`${t('override.title')} · ${title}`}
+      title={`${t('override.title')} ${title}`}
       okBtn={t('common.save')}
       okDisabled={!draft}
       loading={saving}

@@ -434,7 +434,7 @@ private fun DashboardCardContent(
         DashboardCard.CONNECTIONS -> {
             val items = snapshot?.connections?.items.orEmpty()
             val tcp = items.count { it.network.equals("tcp", ignoreCase = true) }
-            InfoCard(stringResource(R.string.connections), Icons.Filled.Link, note = "TCP $tcp · UDP ${items.size - tcp}") {
+            InfoCard(stringResource(R.string.connections), Icons.Filled.Link, note = "TCP $tcp  UDP ${items.size - tcp}") {
                 CardValue(items.size.toString())
             }
         }

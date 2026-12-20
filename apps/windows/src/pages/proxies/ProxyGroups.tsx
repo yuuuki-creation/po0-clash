@@ -1,6 +1,6 @@
 // Follows Clash Verge Rev (GPL-3.0): src/components/proxy/{proxy-groups,proxy-render,use-render-list}.
 import { ExpandLessRounded, ExpandMoreRounded, InboxRounded } from '@mui/icons-material';
-import { alpha, Box, Chip, ListItemButton, styled, TextField, Typography } from '@mui/material';
+import { Box, ListItemButton, styled, TextField, Typography } from '@mui/material';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSnapshot } from 'valtio';
@@ -135,22 +135,24 @@ export function ProxyGroups() {
     if (row.type === 'group') {
       return (
         <Box sx={{ p: '4px 8px', height: '100%' }}>
-          <Box sx={{ height: '100%', borderRadius: 2, bgcolor: 'surface.card' }}>
+          <Box sx={{ height: '100%', borderRadius: 2, bgcolor: 'surface.card', border: 1, borderColor: 'divider' }}>
           <ListItemButton
             dense
             disabled={!!query}
             aria-expanded={row.open}
-            aria-label={`${row.open ? t('proxies.collapse') : t('proxies.expand')} · ${group.name}`}
+            aria-label={`${row.open ? t('proxies.collapse') : t('proxies.expand')} ${group.name}`}
             onClick={() => toggleGroup(group.name)}
-            sx={{ height: 64, borderRadius: 2, '&.Mui-disabled': { opacity: 1 } }}
+            sx={{ height: 62, borderRadius: 2, '&.Mui-disabled': { opacity: 1 } }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: '1 1 auto' }}>
               <GroupIcon icon={group.icon} style={s.groupIconStyle}>
                 <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                   <GroupName>{group.name}</GroupName>
-                  <Box sx={{ display: 'flex', alignItems: 'center', pt: '2px', minWidth: 0 }}>
-                    <GroupType>{group.kind}</GroupType>
-                    <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: '2px', minWidth: 0 }}>
+                    <Typography component="span" sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary', flex: 'none' }}>
+                      {group.kind}
+                    </Typography>
+                    <Typography noWrap sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary' }}>
                       {group.now}
                     </Typography>
                   </Box>
@@ -162,17 +164,15 @@ export function ProxyGroups() {
                 onLocate={onLocate} onTest={(name) => { view.open[name] = true; testDelay(name); }}
                 onSort={(value) => { view.open[group.name] = true; onSort(value); }} onShowType={onShowType} onFiltering={onFiltering} />
             </Box>
-            <Chip
-              size="small"
-              label={group.nodes.length}
-              sx={({ palette }) => ({ mx: 1, bgcolor: alpha(palette.primary.main, 0.1), color: 'primary.main' })}
-            />
-            {row.open ? <ExpandLessRounded /> : <ExpandMoreRounded />}
+            <Typography sx={{ mx: 1.25, fontSize: 12, lineHeight: '18px', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+              {group.nodes.length}
+            </Typography>
+            {row.open ? <ExpandLessRounded fontSize="small" /> : <ExpandMoreRounded fontSize="small" />}
           </ListItemButton>
           {filtering[group.name] && (
             <Box sx={{ px: 2, pb: 1 }}>
               <TextField autoFocus fullWidth size="small" value={filter[group.name] ?? ''} placeholder={t('proxies.filter')}
-                slotProps={{ htmlInput: { 'aria-label': `${t('proxies.filter')} · ${group.name}` } }}
+                slotProps={{ htmlInput: { 'aria-label': `${t('proxies.filter')} ${group.name}` } }}
                 onChange={(event) => onFilter(group.name, event.target.value)} sx={{ input: { py: 0.65 } }} />
             </Box>
           )}
@@ -198,7 +198,7 @@ export function ProxyGroups() {
             kind={node.kind}
             now={nowOf.get(node.name)}
             delay={resolvedDelay(node, groups)}
-            testing={isTestingNode(node.name, busy, groups)}
+            testing={isTestingNode(node.name, busy)}
             selected={node.name === group.now}
             readOnly={!group.selectable}
             canTest={isRunning(status)}
@@ -234,22 +234,10 @@ export function ProxyGroups() {
 }
 
 const GroupName = styled('span')({
-  fontSize: 16,
-  fontWeight: 700,
-  lineHeight: 1.5,
+  fontSize: 15,
+  fontWeight: 600,
+  lineHeight: '22px',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
 });
-
-const GroupType = styled('span')(({ theme }) => ({
-  display: 'inline-block',
-  flex: 'none',
-  border: `1px solid ${alpha(theme.palette.primary.main, 0.5)}`,
-  color: alpha(theme.palette.primary.main, 0.8),
-  borderRadius: 4,
-  fontSize: 10,
-  padding: '0 4px',
-  lineHeight: 1.5,
-  marginRight: 8,
-}));

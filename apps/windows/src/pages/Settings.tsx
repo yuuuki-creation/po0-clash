@@ -11,7 +11,9 @@ import { openUrl } from './settings/common';
 
 const REPOSITORY = 'https://github.com/yuuuki-creation/po0-clash';
 
-const Card = ({ children }: { children: ReactNode }) => <Box sx={{ borderRadius: 2, bgcolor: 'surface.card' }}>{children}</Box>;
+const Card = ({ children }: { children: ReactNode }) => (
+  <Box sx={{ borderRadius: 2, bgcolor: 'surface.card', border: 1, borderColor: 'divider' }}>{children}</Box>
+);
 
 export default function Settings() {
   useEffect(() => {

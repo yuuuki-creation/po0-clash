@@ -177,7 +177,7 @@ private fun ConnectionRow(connection: Connection, onClick: () -> Unit, trailing:
             )
             val rule = if (connection.rulePayload.isBlank()) connection.rule else "${connection.rule}(${connection.rulePayload})"
             Text(
-                listOfNotNull(connection.network.uppercase(), connection.process, rule).filter(String::isNotBlank).joinToString(" · "),
+                listOfNotNull(connection.network.uppercase(), connection.process, rule).filter(String::isNotBlank).joinToString("  "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.ink2,
                 maxLines = 1,
@@ -212,11 +212,11 @@ private fun ColumnScope.ConnectionDetail(connection: Connection, onClose: (() ->
     val rows = listOfNotNull(
         stringResource(R.string.destination) to connection.destination,
         stringResource(R.string.source) to connection.source,
-        stringResource(R.string.network) to "${connection.network.uppercase()} · ${connection.inbound}",
+        stringResource(R.string.network) to "${connection.network.uppercase()} (${connection.inbound})",
         connection.process?.let { stringResource(R.string.process) to (connection.processPath ?: it) },
         stringResource(R.string.rule) to listOf(connection.rule, connection.rulePayload).filter(String::isNotBlank).joinToString(" "),
         stringResource(R.string.chain) to connection.chains.asReversed().joinToString(" → "),
-        stringResource(R.string.traffic_total) to "↑ ${bytes(connection.upload)} · ↓ ${bytes(connection.download)}",
+        stringResource(R.string.traffic_total) to "↑ ${bytes(connection.upload)}  ↓ ${bytes(connection.download)}",
         stringResource(R.string.started) to DateFormat.getDateTimeInstance().format(Date(connection.start * 1000)),
     ).filter { it.second.isNotBlank() }
     SheetTitle(connection.host.ifBlank { connection.destination })

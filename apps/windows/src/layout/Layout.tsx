@@ -1,7 +1,5 @@
 // The window layout follows Clash Verge Rev (GPL-3.0): src/pages/_layout.tsx and src/components/layout.
 import {
-  ArrowDownwardRounded,
-  ArrowUpwardRounded,
   Close,
   CropSquare,
   DnsOutlined,
@@ -9,7 +7,6 @@ import {
   ForkRightRounded,
   HomeOutlined,
   LanguageRounded,
-  MemoryRounded,
   Minimize,
   SettingsOutlined,
   SubjectOutlined,
@@ -18,7 +15,6 @@ import {
 } from '@mui/icons-material';
 import {
   Alert,
-  alpha,
   Box,
   Button,
   IconButton,
@@ -36,7 +32,6 @@ import {
 import { type ReactNode, useEffect, useState } from 'react';
 import { useSnapshot } from 'valtio';
 import { BaseDialog } from '../base';
-import { TrafficGraph } from '../base/TrafficGraph';
 import { invoke, os, win } from '../ipc';
 import { formatBytes, t } from '../lib/i18n.js';
 import { app, dismissNotice, type PageId } from '../state/core';
@@ -72,8 +67,9 @@ function Logo() {
 
 function NavItem({ id, icon, selected }: { id: PageId; icon: ReactNode; selected: boolean }) {
   const label = t(`nav.${id}`);
+  const isMac = os === 'macos';
   return (
-    <ListItem sx={{ maxWidth: 250, mx: 'auto', padding: '4px 0px' }}>
+    <ListItem disablePadding sx={{ py: '1px' }}>
       <ListItemButton
         aria-current={selected ? 'page' : undefined}
         selected={selected}
@@ -81,65 +77,69 @@ function NavItem({ id, icon, selected }: { id: PageId; icon: ReactNode; selected
         onClick={() => (app.page = id)}
         sx={[
           {
-            borderRadius: 2,
-            mx: 1.25,
-            px: 1,
+            position: 'relative',
+            borderRadius: isMac ? '8px' : '4px',
+            px: isMac ? 1.25 : 1.5,
+            py: isMac ? 0.6 : 0.85,
+            minHeight: isMac ? 32 : 36,
+            gap: 1.25,
             cursor: 'pointer',
-            '& .MuiListItemText-primary': { color: 'text.primary', fontWeight: 700 },
+            '& .MuiListItemIcon-root': {
+              minWidth: 20,
+              color: selected && isMac ? 'primary.main' : 'text.secondary',
+              '& svg': { fontSize: 18 },
+            },
+            '& .MuiListItemText-primary': {
+              fontSize: isMac ? 13 : 14,
+              lineHeight: isMac ? '19px' : '20px',
+              fontWeight: selected ? 600 : 400,
+              color: 'text.primary',
+            },
           },
           ({ palette: { mode, primary } }) => {
-            const bgcolor = alpha(primary.main, mode === 'light' ? 0.15 : 0.35);
-            return { '&.Mui-selected': { bgcolor }, '&.Mui-selected:hover': { bgcolor } };
+            const bgcolor = mode === 'light' ? 'rgba(0, 0, 0, 0.055)' : 'rgba(255, 255, 255, 0.08)';
+            return {
+              '&.Mui-selected': {
+                bgcolor,
+                '&::before': isMac
+                  ? undefined
+                  : {
+                      content: '""',
+                      position: 'absolute',
+                      left: 0,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      width: 3,
+                      height: 16,
+                      borderRadius: 2,
+                      bgcolor: primary.main,
+                    },
+              },
+              '&.Mui-selected:hover': { bgcolor },
+            };
           },
         ]}
       >
-        <ListItemIcon sx={{ color: 'text.primary', ml: '6px', cursor: 'inherit' }}>{icon}</ListItemIcon>
-        <ListItemText sx={{ textAlign: 'center', ml: '-35px' }} primary={label} />
+        <ListItemIcon>{icon}</ListItemIcon>
+        <ListItemText primary={label} />
       </ListItemButton>
     </ListItem>
   );
 }
 
-function TrafficRow({ icon, value, unit, color, title }: { icon: ReactNode; value: string; unit: string; color?: string; title: string }) {
+function SidebarTelemetry() {
+  const { traffic, status } = useSnapshot(app);
+  const up = formatBytes(traffic.up);
+  const down = formatBytes(traffic.down);
+  const nodeName = status?.currentNode || 'po0-clash';
   return (
-    <Box title={title} sx={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
-      {icon}
-      <Typography component="span" color={color} sx={{ flex: '1 1 56px', textAlign: 'center' }}>
-        {value}
+    <Box sx={{ px: 1.5, py: 1, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+      <Typography noWrap sx={{ fontSize: 11, lineHeight: '17px', fontWeight: 500, color: 'text.secondary' }}>
+        {nodeName}
       </Typography>
-      <Typography component="span" color="grey.500" sx={{ flex: '0 1 27px', fontSize: 12, textAlign: 'right' }}>
-        {unit}
+      <Typography noWrap sx={{ fontSize: 11, lineHeight: '17px', color: 'text.secondary', opacity: 0.8 }}>
+        {`↑ ${up}/s  ↓ ${down}/s`}
       </Typography>
-    </Box>
-  );
-}
-
-function LayoutTraffic() {
-  const { traffic, memory } = useSnapshot(app);
-  const [up, upUnit] = formatBytes(traffic.up).split(' ');
-  const [down, downUnit] = formatBytes(traffic.down).split(' ');
-  const [used, usedUnit] = formatBytes(memory).split(' ');
-  const iconSx = { mr: '8px', fontSize: 16 };
-  return (
-    <Box>
-      <TrafficGraph />
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-        <TrafficRow
-          title={t('traffic.upload')}
-          icon={<ArrowUpwardRounded sx={iconSx} color={traffic.up > 0 ? 'secondary' : 'disabled'} />}
-          value={up}
-          unit={`${upUnit}/s`}
-          color="secondary"
-        />
-        <TrafficRow
-          title={t('traffic.download')}
-          icon={<ArrowDownwardRounded sx={iconSx} color={traffic.down > 0 ? 'primary' : 'disabled'} />}
-          value={down}
-          unit={`${downUnit}/s`}
-          color="primary"
-        />
-        <TrafficRow title={t('traffic.memory')} icon={<MemoryRounded sx={iconSx} />} value={used} unit={usedUnit} />
-      </Box>
     </Box>
   );
 }
@@ -254,28 +254,35 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
   const { page } = useSnapshot(app);
   const { release } = useSnapshot(update);
   const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);
+  const primaryItems = navItems.filter((item) => item.id !== 'settings');
+  const settingsItem = navItems.find((item) => item.id === 'settings')!;
   return (
     <div className="layout-content__left">
-      <div className="the-logo" data-tauri-drag-region>
-        <Logo />
-        <span>po0-clash</span>
-        {release && (
-          <Button color="error" variant="contained" size="small" className="the-newbtn" onClick={() => (update.open = true)}>
-            New
-          </Button>
-        )}
-      </div>
-      <List
+      <div
         className="the-menu"
+        style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
         onContextMenu={(event) => {
           event.preventDefault();
           setMenu({ top: event.clientY, left: event.clientX });
         }}
       >
-        {navItems.map((item) => (
-          <NavItem key={item.id} id={item.id} icon={item.icon} selected={page === item.id} />
-        ))}
-      </List>
+        <List disablePadding sx={{ flex: 1, overflowY: 'auto' }}>
+          {primaryItems.map((item) => (
+            <NavItem key={item.id} id={item.id} icon={item.icon} selected={page === item.id} />
+          ))}
+        </List>
+        {release && !collapsed && (
+          <Box sx={{ px: 1, pb: 0.5 }}>
+            <Button fullWidth size="small" variant="outlined" onClick={() => (update.open = true)}>
+              {t('update.download')}
+            </Button>
+          </Box>
+        )}
+        {!collapsed && <SidebarTelemetry />}
+        <List disablePadding>
+          <NavItem id={settingsItem.id} icon={settingsItem.icon} selected={page === 'settings'} />
+        </List>
+      </div>
       <Menu
         open={!!menu}
         onClose={() => setMenu(null)}
@@ -293,9 +300,6 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
           {collapsed ? t('layout.expandNav') : t('layout.collapseNav')}
         </MenuItem>
       </Menu>
-      <div className="the-traffic">
-        <LayoutTraffic />
-      </div>
     </div>
   );
 }
@@ -310,7 +314,18 @@ export function Layout({ children }: { children: ReactNode }) {
       <UpdateDialog />
       <Paper square elevation={0} className={`${os} layout${collapsed ? ' layout--nav-collapsed' : ''}`}>
         <div className="the_titlebar">
-          <div className="the_titlebar-drag-region" data-tauri-drag-region />
+          <div className="the_titlebar-drag-region" data-tauri-drag-region>
+            {os !== 'macos' && (
+              <>
+                <Box sx={{ width: 16, height: 16, display: 'flex' }}>
+                  <Logo />
+                </Box>
+                <Typography sx={{ fontSize: 12, lineHeight: '18px', color: 'text.primary', fontWeight: 500 }}>
+                  po0-clash
+                </Typography>
+              </>
+            )}
+          </div>
           {os !== 'macos' && <WindowControls />}
         </div>
         <div className="layout-content">

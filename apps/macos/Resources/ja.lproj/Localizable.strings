@@ -4,8 +4,8 @@
 "Node" = "ノード";
 "Exit IP" = "出口IP";
 "Speed" = "速度";
-"Connected · TUN" = "接続済み · TUN";
-"Connected · System proxy" = "接続済み · システムプロキシ";
+"Connected (TUN)" = "接続済み (TUN)";
+"Connected (System proxy)" = "接続済み (システムプロキシ)";
 "Connecting…" = "接続中…";
 "Connection failed" = "接続に失敗しました";
 "Not connected" = "未接続";

@@ -74,7 +74,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private val optionWriter = Dispatchers.IO.limitedParallelism(1)
     private val overrideWriter = Dispatchers.IO.limitedParallelism(1)
-    private val delayTester = Dispatchers.IO.limitedParallelism(4)
+    private val delayTester = Dispatchers.IO.limitedParallelism(6)
     private val _scripts = MutableStateFlow(emptyList<Script>())
     val scripts = _scripts.asStateFlow()
     private val _shareNodes = MutableStateFlow(emptyList<ShareNode>())
@@ -144,7 +144,22 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun testDelay(group: String) = launch(busyDelay(group), delayTester) {
-        engine.replaceGroup(core.testDelay(group))
+        val nodes = engine.groups.value.firstOrNull { it.name == group }?.nodes.orEmpty().map { it.name }
+        if (nodes.isEmpty()) return@launch null
+        kotlinx.coroutines.coroutineScope {
+            nodes.map { nodeName ->
+                kotlinx.coroutines.async(delayTester) {
+                    val key = busyNodeDelay(nodeName)
+                    _busy.update { it + key }
+                    try {
+                        val delay = runCatching { core.testNodeDelay(nodeName) }.getOrDefault(0u)
+                        engine.setNodeDelay(nodeName, delay)
+                    } finally {
+                        _busy.update { it - key }
+                    }
+                }
+            }.forEach { it.await() }
+        }
         null
     }
 

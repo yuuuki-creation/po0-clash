@@ -309,11 +309,43 @@ export default function Profiles() {
             ))}
           </Box>
         )}
-        <Box sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-          <Button variant="text" color="inherit" onClick={() => setGlobalDialog('rules')} sx={{ bgcolor: 'surface.card', minHeight: 80, justifyContent: 'space-between', px: 2, borderRadius: 2, textTransform: 'none', fontSize: 20 }}>
+        <Box sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.25 }}>
+          <Button
+            variant="text"
+            color="inherit"
+            onClick={() => setGlobalDialog('rules')}
+            sx={{
+              bgcolor: 'surface.card',
+              border: 1,
+              borderColor: 'divider',
+              minHeight: 48,
+              justifyContent: 'space-between',
+              px: 2,
+              borderRadius: 2,
+              textTransform: 'none',
+              fontSize: 14,
+              fontWeight: 500,
+            }}
+          >
             {t('settings.globalRules')}
           </Button>
-          <Button variant="text" color="inherit" onClick={() => setGlobalDialog('scripts')} sx={{ bgcolor: 'surface.card', minHeight: 80, justifyContent: 'space-between', px: 2, borderRadius: 2, textTransform: 'none', fontSize: 20 }}>
+          <Button
+            variant="text"
+            color="inherit"
+            onClick={() => setGlobalDialog('scripts')}
+            sx={{
+              bgcolor: 'surface.card',
+              border: 1,
+              borderColor: 'divider',
+              minHeight: 48,
+              justifyContent: 'space-between',
+              px: 2,
+              borderRadius: 2,
+              textTransform: 'none',
+              fontSize: 14,
+              fontWeight: 500,
+            }}
+          >
             {t('script.library')}
           </Button>
         </Box>

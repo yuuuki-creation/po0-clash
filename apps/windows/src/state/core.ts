@@ -86,19 +86,43 @@ export function resolvedDelay(node: { name: string; delay?: number | null }, gro
 
 export const rankDelay = (delay: number | null) => (delay ? delay : delay === 0 ? 1e9 : 1e8);
 
-export const isTestingNode = (name: string, busy: Record<string, boolean> = app.busy, groups: readonly any[] = app.groups) =>
-  !!busy[`node:${name}`] ||
-  groups.some((group) => busy[`delay:${group.name}`] && group.nodes.some((node: any) => node.name === name));
+export const isTestingNode = (name: string, busy: Record<string, boolean> = app.busy) => !!busy[`node:${name}`];
+
+const DELAY_CONCURRENCY = 6;
 
 export async function testDelay(name: string) {
-  const nodes = app.groups.find((group) => group.name === name)?.nodes ?? [];
-  if (app.busy[`delay:${name}`] || nodes.some((node: any) => app.busy[`node:${node.name}`])) return;
-  const group = await act(`delay:${name}`, 'test_delay', { group: name });
-  if (!group) return;
-  for (const node of group.nodes) {
-    if (node.delay != null) delays.set(node.name, node.delay);
+  const group = app.groups.find((g) => g.name === name);
+  const targets = (group?.nodes ?? [])
+    .map((node: any) => node.name as string)
+    .filter((nodeName: string) => !app.busy[`node:${nodeName}`]);
+  if (app.busy[`delay:${name}`] || targets.length === 0) return;
+  const profileId = app.status?.profileId;
+  app.busy[`delay:${name}`] = true;
+  for (const nodeName of targets) app.busy[`node:${nodeName}`] = true;
+  const queue = [...targets];
+  const worker = async () => {
+    for (let nodeName = queue.shift(); nodeName; nodeName = queue.shift()) {
+      try {
+        const delay = await invoke<number>('test_node_delay', { node: nodeName });
+        if (app.status?.profileId !== profileId) return;
+        delays.set(nodeName, delay);
+        app.groups = app.groups.map(withDelays);
+      } catch {
+        if (app.status?.profileId === profileId) {
+          delays.set(nodeName, 0);
+          app.groups = app.groups.map(withDelays);
+        }
+      } finally {
+        delete app.busy[`node:${nodeName}`];
+      }
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.min(DELAY_CONCURRENCY, queue.length) }, worker));
+  } finally {
+    for (const nodeName of targets) delete app.busy[`node:${nodeName}`];
+    delete app.busy[`delay:${name}`];
   }
-  app.groups = app.groups.map((g) => (g.name === name ? withDelays(group) : withDelays(g)));
 }
 
 export async function testNode(name: string) {

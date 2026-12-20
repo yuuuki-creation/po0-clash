@@ -136,9 +136,13 @@ extension NSColor {
 
 extension View {
     func groupedSection() -> some View {
-        padding(12)
+        padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            )
     }
 
     @ViewBuilder
@@ -173,7 +177,7 @@ extension AppModel {
         switch status?.engine {
         case .running?:
             return status?.routeMode == .tun
-                ? String(localized: "Connected · TUN") : String(localized: "Connected · System proxy")
+                ? String(localized: "Connected (TUN)") : String(localized: "Connected (System proxy)")
         case .starting?: return String(localized: "Connecting…")
         case .failed?: return String(localized: "Connection failed")
         default: return String(localized: "Not connected")
@@ -182,7 +186,7 @@ extension AppModel {
 
     var exitIpText: String {
         guard let exit = exitIp else { return "—" }
-        return exit.country.map { "\(exit.ip) · \($0)" } ?? exit.ip
+        return exit.country.map { "\(exit.ip)  \($0)" } ?? exit.ip
     }
 
     var whitelistSummary: String {
