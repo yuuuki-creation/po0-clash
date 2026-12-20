@@ -113,7 +113,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     /** A newer release to offer, and whether the automatic check found it. */
     val release = _release.asStateFlow()
 
-    private fun launch(key: String, dispatcher: CoroutineDispatcher = Dispatchers.IO, block: () -> String?) {
+    private fun launch(key: String, dispatcher: CoroutineDispatcher = Dispatchers.IO, block: suspend () -> String?) {
         if (key in _busy.value) return
         _busy.update { it + key }
         viewModelScope.launch(dispatcher) {
