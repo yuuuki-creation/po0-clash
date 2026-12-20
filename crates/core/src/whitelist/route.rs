@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use crate::config::PO0_HOST;
+use crate::config::PO0_HOSTS;
 use crate::model::{Platform, RouteMode};
 
 #[derive(Clone)]
@@ -32,7 +32,7 @@ impl RequestRoute {
         let host = url
             .split_once("://")
             .map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(""));
-        if *allow_po0_fallback && host == Some(PO0_HOST) {
+        if *allow_po0_fallback && host.is_some_and(|h| PO0_HOSTS.contains(&h)) {
             Cow::Owned(format!("{proxy}; DIRECT"))
         } else {
             Cow::Borrowed(proxy)

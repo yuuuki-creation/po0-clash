@@ -25,4 +25,15 @@ class VpnRoutesTest {
             if (address != VpnRoutes.PO0_API) assertEquals(address, 1, matches(address))
         }
     }
+
+    @Test
+    fun excludesAllPo0Addresses() {
+        val multi = VpnRoutes.ipv4Excluding(VpnRoutes.PO0_APIS)
+        VpnRoutes.PO0_APIS.forEach { ip ->
+            assertEquals(ip, 0, multi.count { VpnRoutes.contains(it, ip) })
+        }
+        listOf("43.142.1.201", "43.142.1.199", "124.221.69.229", "8.8.8.8").forEach { ip ->
+            assertEquals(ip, 1, multi.count { VpnRoutes.contains(it, ip) })
+        }
+    }
 }

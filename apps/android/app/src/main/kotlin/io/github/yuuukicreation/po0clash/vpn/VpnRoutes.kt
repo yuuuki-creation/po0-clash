@@ -7,17 +7,32 @@ object VpnRoutes {
     const val ADDRESS6 = "fdfe:dcba:9876::1"
     const val PREFIX6 = 126
     const val DNS = "172.19.0.2"
-    const val PO0_API = "124.221.69.228"
+    const val PO0_API = "43.142.1.200"
+    val PO0_APIS = listOf("43.142.1.200", "124.221.69.228")
 
     data class Route(val address: String, val prefix: Int)
 
-    /** The 32 prefixes that together cover 0.0.0.0/0 except [excluded]/32, for systems without excludeRoute. */
-    fun ipv4Excluding(excluded: String): List<Route> {
-        val target = parse(excluded)
-        return (1..32).map { prefix ->
-            val mask = -1 shl (32 - prefix)
-            Route(format((target xor (1 shl (32 - prefix))) and mask), prefix)
+    /** Prefixes covering 0.0.0.0/0 except [excluded]/32, for systems without excludeRoute. */
+    fun ipv4Excluding(excluded: String): List<Route> = ipv4Excluding(listOf(excluded))
+
+    fun ipv4Excluding(excluded: Collection<String>): List<Route> {
+        val targets = excluded.map(::parse).toSet()
+        val out = mutableListOf<Route>()
+        fun split(base: Int, prefix: Int) {
+            val mask = if (prefix == 0) 0 else -1 shl (32 - prefix)
+            val hits = targets.any { (it and mask) == (base and mask) }
+            if (!hits) {
+                out.add(Route(format(base), prefix))
+                return
+            }
+            if (prefix == 32) return
+            val nextPrefix = prefix + 1
+            val bit = 1 shl (32 - nextPrefix)
+            split(base, nextPrefix)
+            split(base or bit, nextPrefix)
         }
+        split(0, 0)
+        return out
     }
 
     fun contains(route: Route, address: String): Boolean {

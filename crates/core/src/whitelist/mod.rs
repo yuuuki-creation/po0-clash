@@ -66,7 +66,8 @@ impl Secret {
     pub fn request_url(&self) -> String {
         match self.kind {
             WhitelistKind::Po0 => format!(
-                "https://124.221.69.228{PO0_API_PATH}{}",
+                "https://{}{PO0_API_PATH}{}",
+                crate::config::PO0_HOST,
                 crate::util::encode_component(&self.value)
             ),
             WhitelistKind::Ggy => ggy_request_url(&self.value),

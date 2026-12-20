@@ -214,9 +214,9 @@ class Po0VpnService : VpnService() {
         addDnsServer(VpnRoutes.DNS)
         if (Build.VERSION.SDK_INT >= 33) {
             addRoute("0.0.0.0", 0)
-            excludeRoute(IpPrefix(InetAddress.getByName(VpnRoutes.PO0_API), 32))
+            VpnRoutes.PO0_APIS.forEach { excludeRoute(IpPrefix(InetAddress.getByName(it), 32)) }
         } else {
-            VpnRoutes.ipv4Excluding(VpnRoutes.PO0_API).forEach { addRoute(it.address, it.prefix) }
+            VpnRoutes.ipv4Excluding(VpnRoutes.PO0_APIS).forEach { addRoute(it.address, it.prefix) }
         }
         if (settings.ipv6) addRoute("::", 0)
         val access = engine?.appSettings?.value?.accessControl
@@ -288,7 +288,7 @@ class Po0VpnService : VpnService() {
             EngineState.Running -> listOfNotNull(
                 status.currentNode?.let { getString(R.string.notification_running, it) } ?: getString(R.string.state_running),
                 speed?.let { "↑ ${rate(it.up)} ↓ ${rate(it.down)}" },
-            ).joinToString(" · ")
+            ).joinToString("  ")
             EngineState.Starting, EngineState.Stopped -> getString(R.string.state_starting)
             is EngineState.Failed -> state.message
         }

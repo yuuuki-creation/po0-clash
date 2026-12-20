@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -9,7 +10,11 @@ use super::transport::{Method, Response, SendError, Transport};
 use crate::model::{WhitelistKind, WhitelistOutcome, WhitelistResult};
 use crate::util::{self, encode_component, snippet};
 
-const PO0_API: &str = "https://124.221.69.228/api/firewall";
+const PO0_APIS: [&str; 2] = [
+    "https://43.142.1.200/api/firewall",
+    "https://124.221.69.228/api/firewall",
+];
+static PO0_ENDPOINT_INDEX: AtomicUsize = AtomicUsize::new(0);
 const RETRY_DELAY: Duration = Duration::from_millis(1500);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -33,8 +38,18 @@ impl Client<'_> {
     /// add (ADR 0023). ggy has no read-only form: its link adds the caller's /24 on every
     /// GET (ADR 0012). ggy ignores `slot`.
     pub fn poll(&self, secret: &Secret) -> Polled {
-        let url = query_url(secret);
-        let status = self.call(secret, Method::Get, &url, 1, POLL_TIMEOUT);
+        let status = match secret.kind {
+            WhitelistKind::Po0 => self.call_po0(
+                secret,
+                Method::Get,
+                false,
+                PO0_APIS.len() as u32,
+                POLL_TIMEOUT,
+            ),
+            WhitelistKind::Ggy => {
+                self.call_url(secret, Method::Get, &secret.request_url(), 1, POLL_TIMEOUT)
+            }
+        };
         if status.outcome != WhitelistOutcome::NotApplied {
             return Polled {
                 result: status,
@@ -49,14 +64,10 @@ impl Client<'_> {
 
     pub fn whitelist(&self, secret: &Secret) -> WhitelistResult {
         match secret.kind {
-            WhitelistKind::Po0 => self.call(
-                secret,
-                Method::Post,
-                &add_url(secret),
-                ATTEMPTS,
-                REQUEST_TIMEOUT,
-            ),
-            WhitelistKind::Ggy => self.call(
+            WhitelistKind::Po0 => {
+                self.call_po0(secret, Method::Post, true, ATTEMPTS, REQUEST_TIMEOUT)
+            }
+            WhitelistKind::Ggy => self.call_url(
                 secret,
                 Method::Get,
                 &secret.request_url(),
@@ -66,7 +77,53 @@ impl Client<'_> {
         }
     }
 
-    fn call(
+    fn call_po0(
+        &self,
+        secret: &Secret,
+        method: Method,
+        add: bool,
+        attempts: u32,
+        timeout: Duration,
+    ) -> WhitelistResult {
+        let start = PO0_ENDPOINT_INDEX.load(Ordering::Relaxed) % PO0_APIS.len();
+        let mut last_error = String::new();
+        for attempt in 0..attempts {
+            if attempt > 0 {
+                thread::sleep(RETRY_DELAY * attempt);
+            }
+            let idx = (start + attempt as usize) % PO0_APIS.len();
+            let url = if add {
+                add_url_on(PO0_APIS[idx], secret)
+            } else {
+                po0_url_on(PO0_APIS[idx], &secret.value)
+            };
+            let route = self.route.for_url(&url);
+            match self
+                .transport
+                .send(method, &url, &route, timeout + DEADLINE_SLACK)
+            {
+                Ok(response) if is_transient(&response) => {
+                    last_error = format!("HTTP {}", response.status);
+                }
+                Ok(response) => {
+                    PO0_ENDPOINT_INDEX.store(idx, Ordering::Relaxed);
+                    return parse(secret, &response);
+                }
+                Err(SendError::Timeout) => {
+                    last_error = SendError::Timeout.to_string();
+                    self.transport.reset();
+                }
+                Err(error) => last_error = error.to_string(),
+            }
+        }
+        result(
+            WhitelistOutcome::Error,
+            None,
+            Some(secret.redact(&last_error)),
+        )
+    }
+
+    fn call_url(
         &self,
         secret: &Secret,
         method: Method,
@@ -103,20 +160,26 @@ impl Client<'_> {
     }
 }
 
-fn query_url(secret: &Secret) -> String {
-    secret.request_url()
+fn po0_url_on(base: &str, token: &str) -> String {
+    format!("{base}/{}", encode_component(token))
 }
 
-fn po0_url(token: &str) -> String {
-    format!("{PO0_API}/{}", encode_component(token))
-}
-
-fn add_url(secret: &Secret) -> String {
-    let url = format!("{}/add", po0_url(&secret.value));
+fn add_url_on(base: &str, secret: &Secret) -> String {
+    let url = format!("{}/add", po0_url_on(base, &secret.value));
     match secret.slot {
         Some(slot) => format!("{url}?slot={slot}"),
         None => url,
     }
+}
+
+#[cfg(test)]
+fn po0_url(token: &str) -> String {
+    po0_url_on(PO0_APIS[0], token)
+}
+
+#[cfg(test)]
+fn add_url(secret: &Secret) -> String {
+    add_url_on(PO0_APIS[0], secret)
 }
 
 fn pinned_elsewhere(body: &str) -> bool {
@@ -330,12 +393,12 @@ mod tests {
         let mut secret = po0();
         assert_eq!(
             add_url(&secret),
-            "https://124.221.69.228/api/firewall/pgnfw_abcdefghijklmnop/add"
+            "https://43.142.1.200/api/firewall/pgnfw_abcdefghijklmnop/add"
         );
         secret.slot = Some(0);
         assert_eq!(
             add_url(&secret),
-            "https://124.221.69.228/api/firewall/pgnfw_abcdefghijklmnop/add?slot=0"
+            "https://43.142.1.200/api/firewall/pgnfw_abcdefghijklmnop/add?slot=0"
         );
         secret.slot = Some(4);
         assert!(add_url(&secret).ends_with("?slot=4"));
@@ -426,11 +489,15 @@ mod tests {
             route.for_url(&po0_url("pgnfw_x")),
             format!("{proxy}; DIRECT")
         );
+        assert_eq!(
+            route.for_url(&po0_url_on(PO0_APIS[1], "pgnfw_x")),
+            format!("{proxy}; DIRECT")
+        );
         assert_eq!(route.for_url(&ggy().request_url()), proxy);
         assert_eq!(RequestRoute::Direct.for_url(&po0_url("pgnfw_x")), "DIRECT");
         assert_eq!(
             po0_url("pgnfw_a/b"),
-            "https://124.221.69.228/api/firewall/pgnfw_a%2Fb"
+            "https://43.142.1.200/api/firewall/pgnfw_a%2Fb"
         );
     }
 

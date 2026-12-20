@@ -7,8 +7,10 @@ use crate::options::{
     DnsMode, DnsOptions, EngineOptions, FindProcessMode, GeodataLoader, TunStack,
 };
 
-pub const PO0_HOST: &str = "124.221.69.228";
-pub const PO0_CIDR: &str = "124.221.69.228/32";
+pub const PO0_HOSTS: [&str; 2] = ["43.142.1.200", "124.221.69.228"];
+pub const PO0_CIDRS: [&str; 2] = ["43.142.1.200/32", "124.221.69.228/32"];
+pub const PO0_HOST: &str = PO0_HOSTS[0];
+pub const PO0_CIDR: &str = PO0_CIDRS[0];
 pub const DELAY_URL: &str = "https://www.gstatic.com/generate_204";
 const DIRECT_LISTENER: &str = "po0-direct";
 const LOOPBACK: &str = "127.0.0.1";
@@ -339,7 +341,10 @@ pub fn render(base: &str, params: &Params) -> Result<String> {
         Some(Value::Sequence(theirs)) => theirs,
         _ => Vec::new(),
     };
-    let mut rules = vec![key(&format!("IP-CIDR,{PO0_CIDR},DIRECT,no-resolve"))];
+    let mut rules: Vec<Value> = PO0_CIDRS
+        .iter()
+        .map(|cidr| key(&format!("IP-CIDR,{cidr},DIRECT,no-resolve")))
+        .collect();
     rules.extend(profile_rules(overrides, &options.added_rules, theirs));
     set(&mut root, "rules", Value::Sequence(rules));
 
@@ -630,7 +635,7 @@ fn tun(params: &Params) -> Mapping {
                 );
             }
             if platform == Platform::MacOs {
-                set("route-exclude-address", strings([PO0_CIDR]));
+                set("route-exclude-address", strings(PO0_CIDRS));
             }
         }
         (_, _, RouteMode::SystemProxy) => set("enable", Value::Bool(false)),
@@ -812,9 +817,13 @@ rules:
         );
         assert_eq!(
             config["rules"][0],
+            key("IP-CIDR,43.142.1.200/32,DIRECT,no-resolve")
+        );
+        assert_eq!(
+            config["rules"][1],
             key("IP-CIDR,124.221.69.228/32,DIRECT,no-resolve")
         );
-        assert_eq!(config["rules"][1], key("MATCH,DIRECT"));
+        assert_eq!(config["rules"][2], key("MATCH,DIRECT"));
         let listeners = config["listeners"].as_sequence().unwrap();
         assert_eq!(listeners.len(), 2);
         assert_eq!(listeners[0]["name"], key("keep"));
@@ -881,6 +890,10 @@ rules:
         assert_eq!(config["dns"]["enhanced-mode"], key("fake-ip"));
         assert_eq!(
             config["rules"][0],
+            key("IP-CIDR,43.142.1.200/32,DIRECT,no-resolve")
+        );
+        assert_eq!(
+            config["rules"][1],
             key("IP-CIDR,124.221.69.228/32,DIRECT,no-resolve")
         );
     }
@@ -982,15 +995,17 @@ rules:
         assert_eq!(config["external-controller"], key("127.0.0.1:9090"));
         assert_eq!(config["tun"]["stack"], key("system"));
         assert_eq!(config["tun"]["route-address"][0], key("0.0.0.0/1"));
-        assert_eq!(config["tun"]["route-exclude-address"][0], key(PO0_CIDR));
+        assert_eq!(config["tun"]["route-exclude-address"][0], key(PO0_CIDRS[0]));
+        assert_eq!(config["tun"]["route-exclude-address"][1], key(PO0_CIDRS[1]));
         assert_eq!(config["dns"]["enable"], Value::Bool(true));
         assert_eq!(config["dns"]["nameserver-policy"]["+.cn"], key("223.5.5.5"));
         let nameservers = config["dns"]["nameserver"].as_sequence().unwrap();
         assert_eq!(nameservers.last(), Some(&key(SYSTEM_DNS)));
         let rules = config["rules"].as_sequence().unwrap();
-        assert_eq!(rules[0], key("IP-CIDR,124.221.69.228/32,DIRECT,no-resolve"));
-        assert_eq!(rules[1], key("DOMAIN,example.com,DIRECT"));
-        assert_eq!(rules[2], key("MATCH,DIRECT"));
+        assert_eq!(rules[0], key("IP-CIDR,43.142.1.200/32,DIRECT,no-resolve"));
+        assert_eq!(rules[1], key("IP-CIDR,124.221.69.228/32,DIRECT,no-resolve"));
+        assert_eq!(rules[2], key("DOMAIN,example.com,DIRECT"));
+        assert_eq!(rules[3], key("MATCH,DIRECT"));
     }
 
     #[test]

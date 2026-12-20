@@ -65,6 +65,15 @@ Read these only when the task touches their area:
 - For CI parity, verify with `flutter pub get`, `flutter analyze --no-fatal-infos`, and
   `flutter test --reporter expanded` when practical.
 
+## UI Design Principles
+
+Applies to all UI design and native frontend implementation across platforms:
+
+- **Platform-native kits only**: Strictly follow each platform's native design system and components — macOS 26 (Liquid Glass) on macOS, Windows 11 (Fluent 2 / WinUI 3) on Windows, and iOS 26 (Liquid Glass) design language on Android. Do not port legacy layouts or default to generic Web SaaS card stacks, decorative pill badges, or redundant borders.
+- **Strict typography and leading scale**: Use a compact arithmetic font-size scale with paired fixed line-heights (looser ratio at small sizes, tighter at large titles). Ensure CJK and Latin glyphs render cleanly without broken fallbacks.
+- **No redundant copy**: Omit decorative eyebrow labels, subtitles, and per-row explanatory filler. Keep form rows to a single label and control; add a brief section footer only when a non-obvious rule or risk needs explanation.
+- **Clean separation and proximity**: Never use middots (`·`), loose multi-space gaps, or leading-zero numbering (`01`, `02`), and avoid overusing slashes (`/`). Separate distinct values via dedicated rows, columns, and clear proximity (tight spacing inside a group, wider spacing between groups).
+
 ## Repo Skills
 
 Use repo skills from `.agents/skills/` when a task matches their descriptions. Current skills cover localization,
