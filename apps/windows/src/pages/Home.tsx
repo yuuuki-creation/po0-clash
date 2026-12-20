@@ -407,7 +407,7 @@ function TrafficChart() {
     };
   }, [theme]);
   return (
-    <Box sx={{ height: 130, borderRadius: 2, border: 1, borderColor: 'divider', overflow: 'hidden', bgcolor: 'surface.card' }}>
+    <Box className="traffic-graph" sx={{ height: 130, borderRadius: 2, border: 1, borderColor: 'divider', overflow: 'hidden', bgcolor: 'surface.card' }}>
       <canvas ref={canvas} style={{ width: '100%', height: '100%', display: 'block' }} />
     </Box>
   );

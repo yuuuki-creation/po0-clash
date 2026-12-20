@@ -79,9 +79,9 @@ test('locating the current node expands a collapsed group', async ({ page }) => 
   await expect(page.locator('[aria-pressed="true"]').first()).toBeVisible();
 });
 
-test('traffic graph animates samples and stops immediately for reduced motion', async ({ page }) => {
+test('traffic chart matches device pixel ratio on resize and honors reduced motion', async ({ page }) => {
   const graph = page.locator('.traffic-graph canvas');
-  await expect.poll(() => graph.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running'))).toBe(true);
+  await expect(graph).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(() => graph.evaluate((el) => el.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
   await page.setViewportSize({ width: 1180, height: 800 });

@@ -10,7 +10,6 @@ use crate::options::{
 pub const PO0_HOSTS: [&str; 2] = ["43.142.1.200", "124.221.69.228"];
 pub const PO0_CIDRS: [&str; 2] = ["43.142.1.200/32", "124.221.69.228/32"];
 pub const PO0_HOST: &str = PO0_HOSTS[0];
-pub const PO0_CIDR: &str = PO0_CIDRS[0];
 pub const DELAY_URL: &str = "https://www.gstatic.com/generate_204";
 const DIRECT_LISTENER: &str = "po0-direct";
 const LOOPBACK: &str = "127.0.0.1";
@@ -1080,16 +1079,16 @@ rules:
         };
         let config = render_overridden(SUBSCRIPTION, &global_rules(), &overrides);
         let rules = config["rules"].as_sequence().unwrap();
-        assert_eq!(rules[1], key("DOMAIN,profile.example,DIRECT"));
-        assert_eq!(rules[2], key("AND,((NETWORK,UDP),(DST-PORT,443)),REJECT"));
-        assert_eq!(rules[3], key("DOMAIN,global.example,DIRECT"));
-        assert_eq!(rules[4], key("MATCH,DIRECT"));
+        assert_eq!(rules[2], key("DOMAIN,profile.example,DIRECT"));
+        assert_eq!(rules[3], key("AND,((NETWORK,UDP),(DST-PORT,443)),REJECT"));
+        assert_eq!(rules[4], key("DOMAIN,global.example,DIRECT"));
+        assert_eq!(rules[5], key("MATCH,DIRECT"));
         let pinned = ProfileOverride {
             match_target: Some("PROXY".into()),
             ..overrides
         };
         let config = render_overridden(SUBSCRIPTION, &global_rules(), &pinned);
-        assert_eq!(config["rules"][1], key("DOMAIN,profile.example,PROXY"));
+        assert_eq!(config["rules"][2], key("DOMAIN,profile.example,PROXY"));
     }
 
     #[test]
@@ -1102,8 +1101,8 @@ rules:
         };
         let config = render_overridden(SUBSCRIPTION, &global_rules(), &overrides);
         assert_eq!(config["proxy-groups"][0]["name"], key("PROXY"));
-        assert_eq!(config["rules"].as_sequence().unwrap().len(), 2);
-        assert_eq!(config["rules"][1], key("MATCH,PROXY"));
+        assert_eq!(config["rules"].as_sequence().unwrap().len(), 3);
+        assert_eq!(config["rules"][2], key("MATCH,PROXY"));
         assert!(custom_groups("- {name: x}").is_err());
         let (groups, rules) = custom_parts(
             "proxy-groups: [{name: G, type: select, proxies: [DIRECT]}]\nrules: ['MATCH,G']\n",
@@ -1122,8 +1121,8 @@ rules:
             ..ProfileOverride::default()
         };
         let config = render_overridden(&base, &global_rules(), &overrides);
-        assert_eq!(config["rules"][1], key("DOMAIN,script.example,DIRECT"));
-        assert_eq!(config["rules"][2], key("MATCH,DIRECT"));
+        assert_eq!(config["rules"][2], key("DOMAIN,script.example,DIRECT"));
+        assert_eq!(config["rules"][3], key("MATCH,DIRECT"));
         assert!(run_script(SUBSCRIPTION, "function main(config) { return 1; }").is_err());
     }
 }
