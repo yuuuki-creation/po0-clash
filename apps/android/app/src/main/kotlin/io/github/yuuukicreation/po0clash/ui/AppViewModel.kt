@@ -31,7 +31,9 @@ import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -146,9 +148,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun testDelay(group: String) = launch(busyDelay(group), delayTester) {
         val nodes = engine.groups.value.firstOrNull { it.name == group }?.nodes.orEmpty().map { it.name }
         if (nodes.isEmpty()) return@launch null
-        kotlinx.coroutines.coroutineScope {
+        coroutineScope {
             nodes.map { nodeName ->
-                kotlinx.coroutines.async(delayTester) {
+                async(delayTester) {
                     val key = busyNodeDelay(nodeName)
                     _busy.update { it + key }
                     try {
