@@ -198,12 +198,9 @@ internal fun BottomNav(items: List<Page>, selected: Page, labels: Boolean, modif
             label = "navigation",
         )
         val lift by animateFloatAsState(if (dragPosition == null) 1f else 1.08f, if (reduceMotion) snap() else spring(dampingRatio = 0.593f, stiffness = 311f), label = "navigationPress")
-        Surface(
-            Modifier.widthIn(max = width).height(62.dp),
-            shape = CircleShape,
-            color = colors.card.copy(alpha = 0.94f),
-            border = androidx.compose.foundation.BorderStroke(0.5.dp, colors.line),
-            shadowElevation = 10.dp,
+        LiquidGlassCapsule(
+            modifier = Modifier.widthIn(max = width).height(62.dp),
+            darkTheme = colors.dark,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp).pointerInput(items) {
                 var dragX = 0f

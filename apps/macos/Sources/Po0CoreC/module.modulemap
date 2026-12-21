@@ -1,0 +1,4 @@
+module Po0CoreC {
+    header "libpo0core.h"
+    export *
+}

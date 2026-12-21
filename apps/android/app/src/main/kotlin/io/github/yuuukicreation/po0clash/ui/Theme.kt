@@ -44,6 +44,7 @@ data class Po0Colors(
     val sel: Color,
     val onSel: Color,
     val sheet: Color,
+    val dark: Boolean = false,
 )
 
 private fun ColorScheme.toPo0Colors(dark: Boolean) = Po0Colors(
@@ -64,6 +65,7 @@ private fun ColorScheme.toPo0Colors(dark: Boolean) = Po0Colors(
     sel = primaryContainer,
     onSel = onPrimaryContainer,
     sheet = if (dark) surfaceContainerHigh else Color.White,
+    dark = dark,
 )
 
 val LocalPo0Colors = staticCompositionLocalOf { schemeFor(false, DEFAULT_SEED, SchemeVariant.FIDELITY, false).toPo0Colors(false) }

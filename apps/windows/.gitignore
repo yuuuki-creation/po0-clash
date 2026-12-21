@@ -1,7 +1,5 @@
-node_modules/
+bin/
+obj/
 dist/
-src-tauri/target/
-src-tauri/gen/
-src-tauri/resources/
-test-results/
-playwright-report/
+native/
+*.user

@@ -11,7 +11,7 @@ val repoRoot: File = rootDir.resolve("../..").canonicalFile
 val minApi = 26
 val abis = providers.gradleProperty("po0.abis").orNull?.split(',')?.map(String::trim)
     ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-val baseVersionCode = 2026122100
+val baseVersionCode = 2026122101
 // Flutter's split-APK offsets: each native APK must out-number the Flutter APK of the same ABI to upgrade it.
 val abiVersionOffset = mapOf("armeabi-v7a" to 1000, "arm64-v8a" to 2000, "x86_64" to 4000)
 
@@ -56,9 +56,8 @@ fun NativeBuild.useAgpNdk() {
     ndkDir.set(androidComponents.sdkComponents.ndkDirectory)
 }
 
-fun NativeBuild.rustSources() {
-    sources.from(fileTree(repoRoot.resolve("crates")) { include("**/*.rs", "**/*.toml") })
-    sources.from(repoRoot.resolve("Cargo.toml"), repoRoot.resolve("Cargo.lock"))
+fun NativeBuild.goCoreSources() {
+    sources.from(fileTree(repoRoot.resolve("core-go")) { include("**/*.go", "go.mod", "go.sum", "scripts/build_android.sh") })
     workDir.set(repoRoot)
 }
 
@@ -71,23 +70,10 @@ val mihomo = tasks.register<NativeBuild>("buildMihomo") {
     commands.set(abis.map { "bash mihomo/android/build.sh $it {out} $minApi" })
 }
 
-val ffi = tasks.register<NativeBuild>("buildPo0Ffi") {
-    rustSources()
+val goCore = tasks.register<NativeBuild>("buildPo0GoCore") {
+    goCoreSources()
     useAgpNdk()
-    val targets = abis.joinToString(" ") { "-t $it" }
-    commands.set(listOf("cargo ndk -P $minApi $targets -o {out} build --release -p po0-ffi"))
-}
-
-// Release libraries are stripped of UniFFI's metadata, so the bindings come from an unstripped host build.
-val bindings = tasks.register<NativeBuild>("generateUniffiKotlin") {
-    rustSources()
-    commands.set(
-        listOf(
-            "cargo build -q -p po0-ffi",
-            "cargo run -q -p po0-ffi --features cli --bin uniffi-bindgen -- generate" +
-                " --library target/debug/libpo0_ffi.so --language kotlin --no-format --out-dir {out}",
-        ),
-    )
+    commands.set(abis.map { "bash core-go/scripts/build_android.sh $it {out} $minApi" })
 }
 
 android {
@@ -100,7 +86,7 @@ android {
         minSdk = minApi
         targetSdk = 36
         versionCode = baseVersionCode
-        versionName = "8.8.0"
+        versionName = "8.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -166,8 +152,7 @@ androidComponents {
             output.versionCode.set(baseVersionCode + (abiVersionOffset[abi] ?: 0))
         }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(mihomo, NativeBuild::outputDir)
-        variant.sources.jniLibs?.addGeneratedSourceDirectory(ffi, NativeBuild::outputDir)
-        variant.sources.kotlin?.addGeneratedSourceDirectory(bindings, NativeBuild::outputDir)
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(goCore, NativeBuild::outputDir)
     }
 }
 

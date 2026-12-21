@@ -1,5 +1,5 @@
 import AppKit
-import Po0FFI
+import Po0Core
 import SwiftUI
 
 @main
@@ -24,7 +24,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminationSignal: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // A plain `kill` must still go through shutdown so the system proxy is not left pointing at a dead port.
         signal(SIGTERM, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         source.setEventHandler { onMainRunLoop { quitApp() } }
@@ -36,14 +35,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !others.isEmpty {
             activateApp()
             let alert = NSAlert()
-            alert.messageText = String(localized: "po0-clash is already running.")
+            alert.messageText = "po0-clash 已在运行"
             alert.runModal()
             NSApp.terminate(nil)
             return
         }
-        let atLogin = LaunchAtLogin.launchedAtLogin
-        AppModel.shared.launch(atLogin: atLogin)
-        Showcase.run()
+        AppModel.shared.launch(atLogin: LaunchAtLogin.launchedAtLogin)
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -63,7 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// A quit sent while the override sheet was open never finished in CI, so quitting closes sheets first.
 @MainActor
 func quitApp() {
     closeSheets()
@@ -77,7 +73,6 @@ private func closeSheets() {
     }
 }
 
-/// The Flutter app's menu bar look: the po0 template mark, with the current speed beside it while connected.
 private struct MenuBarLabel: View {
     @ObservedObject var traffic: MenuTraffic
 
@@ -90,7 +85,8 @@ private struct MenuBarLabel: View {
 @MainActor
 enum MenuBarIcon {
     static let mark: NSImage = {
-        let image = Bundle.main.image(forResource: "MenuBarIcon") ?? NSImage(systemSymbolName: "p.circle", accessibilityDescription: nil)!
+        let image = Bundle.main.image(forResource: "MenuBarIcon")
+            ?? NSImage(systemSymbolName: "shield.lefthalf.filled", accessibilityDescription: nil)!
         image.isTemplate = true
         return image
     }()
@@ -105,7 +101,7 @@ enum MenuBarIcon {
         let mark = Self.mark
         let font = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
         let lines = rates.map { NSAttributedString(string: $0, attributes: [.font: font, .foregroundColor: NSColor.black]) }
-        let width = mark.size.width + 3 + max(46, ceil(lines.map { $0.size().width }.max() ?? 0))
+        let width = mark.size.width + 3 + max(42, ceil(lines.map { $0.size().width }.max() ?? 0))
         let image = NSImage(size: NSSize(width: width, height: 22), flipped: false) { rect in
             mark.draw(at: NSPoint(x: 0, y: (rect.height - mark.size.height) / 2), from: .zero, operation: .sourceOver, fraction: 1)
             for (index, line) in lines.enumerated() {

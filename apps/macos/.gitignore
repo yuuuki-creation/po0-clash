@@ -1,5 +1,7 @@
 /.build/
 /.ffi/
+/.gocore/
 /dist/
 /Sources/Po0FFI/
 /Sources/Po0FFIFFI/
+/Sources/Po0CoreC/libpo0core.h

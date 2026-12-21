@@ -1,9 +1,8 @@
 import AppKit
-import Po0FFI
+import Po0Core
 import SwiftUI
 
 enum Format {
-    /// FlClash's 1024 steps and short units, so a few hundred bytes read "441 B" rather than "441 bytes".
     static func bytes(_ value: UInt64) -> String {
         let (size, unit) = scaled(value)
         return String(format: unit == "B" || size >= 100 ? "%.0f %@" : "%.1f %@", size, unit)
@@ -13,10 +12,10 @@ enum Format {
         bytes(value) + "/s"
     }
 
-    /// Whole numbers, as the Flutter app's menu bar showed them.
     static func shortRate(_ value: UInt64) -> String {
         let (size, unit) = scaled(value)
-        return String(format: "%.0f %@/s", size, unit)
+        let compact = unit.replacingOccurrences(of: "B", with: "")
+        return String(format: size >= 100 ? "%.0f%@" : "%.1f%@", size, compact.isEmpty ? "B" : compact)
     }
 
     private static func scaled(_ value: UInt64) -> (size: Double, unit: String) {
@@ -30,20 +29,39 @@ enum Format {
         return (size, units[unit])
     }
 
-    static func delay(_ node: Node) -> String? {
-        guard let delay = node.delay else { return nil }
-        return delay == 0 ? String(localized: "Timeout") : "\(delay) ms"
+    static func delay(_ delay: UInt32?) -> String {
+        guard let delay else { return "—" }
+        return delay == 0 ? "超时" : "\(delay) ms"
+    }
+
+    static func date(_ unix: Int64?) -> String {
+        guard let unix, unix > 0 else { return "长期有效" }
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd"
+        return df.string(from: Date(timeIntervalSince1970: TimeInterval(unix)))
+    }
+
+    static func timeOnly(_ unix: Int64) -> String {
+        let df = DateFormatter()
+        df.dateFormat = "HH:mm:ss"
+        return df.string(from: Date(timeIntervalSince1970: TimeInterval(unix)))
+    }
+
+    static func relativeSeconds(_ unix: Int64?) -> String {
+        guard let unix, unix > 0 else { return "等待检查" }
+        let diff = max(0, Int(Date().timeIntervalSince1970) - Int(unix))
+        if diff < 60 { return "\(diff) 秒前已加白" }
+        if diff < 3600 { return "\(diff / 60) 分钟前已加白" }
+        return "\(diff / 3600) 小时前已加白"
     }
 }
 
-/// The theme settings FlClash keeps in the core, applied over the system appearance.
 enum Theme {
     static let defaultColor: UInt32 = 0xFF00_7AFF
 
     @MainActor
     static func apply(_ settings: AppSettings?) {
         guard let settings else { return }
-        guard !Showcase.forcesAppearance else { return }
         switch settings.themeMode {
         case .system: NSApp.appearance = nil
         case .light: NSApp.appearance = NSAppearance(named: .aqua)
@@ -55,7 +73,6 @@ enum Theme {
         Color(nsColor: nsAccent(argb))
     }
 
-    /// The presets are Apple's system colours, so they keep their dark-mode variants.
     static func nsAccent(_ argb: UInt32) -> NSColor {
         switch argb {
         case 0xFF00_64E0, 0xFF00_7AFF: return .systemBlue
@@ -66,14 +83,8 @@ enum Theme {
         case 0xFF24_694C, 0xFF34_C759: return .systemGreen
         case 0xFF30_B0C7: return .systemTeal
         case 0xFF8E_8E93: return .systemGray
-        default: return NSColor(argb: argb)
+        default: return .systemBlue
         }
-    }
-}
-
-extension AppModel {
-    var themeColor: UInt32 {
-        Showcase.themeColor ?? appSettings?.themeColor ?? Theme.defaultColor
     }
 }
 
@@ -81,125 +92,21 @@ struct AppTheme: ViewModifier {
     @EnvironmentObject private var model: AppModel
 
     func body(content: Content) -> some View {
-        let accent = Theme.accent(model.themeColor)
+        let accent = Theme.accent(model.appSettings?.themeColor ?? Theme.defaultColor)
         content
             .accentColor(accent)
-            .environment(\.themeAccent, accent)
-            .toggleStyle(.themedSwitch)
-    }
-}
-
-private struct ThemeAccentKey: EnvironmentKey {
-    static let defaultValue = Color.accentColor
-}
-
-extension EnvironmentValues {
-    /// The theme colour itself: `Color.accentColor` reaches switches and segmented pickers as the system accent.
-    var themeAccent: Color {
-        get { self[ThemeAccentKey.self] }
-        set { self[ThemeAccentKey.self] = newValue }
-    }
-}
-
-/// A window-wide tint would colour push buttons too, so the theme reaches switches through their style.
-struct ThemedSwitch: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        ThemedSwitchBody(configuration: configuration)
-    }
-}
-
-private struct ThemedSwitchBody: View {
-    let configuration: ToggleStyleConfiguration
-    @Environment(\.themeAccent) private var accent
-
-    var body: some View {
-        Toggle(configuration)
-            .toggleStyle(.switch)
             .tint(accent)
     }
 }
 
-extension ToggleStyle where Self == ThemedSwitch {
-    static var themedSwitch: ThemedSwitch { ThemedSwitch() }
-}
-
-extension NSColor {
-    convenience init(argb: UInt32) {
-        self.init(
-            srgbRed: CGFloat(argb >> 16 & 0xFF) / 255,
-            green: CGFloat(argb >> 8 & 0xFF) / 255,
-            blue: CGFloat(argb & 0xFF) / 255,
-            alpha: CGFloat(argb >> 24 & 0xFF) / 255
-        )
-    }
-}
-
 extension View {
-    func groupedSection() -> some View {
-        padding(10)
+    func groupedCard() -> some View {
+        padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
             )
-    }
-
-    @ViewBuilder
-    func glassButton(prominent: Bool = false) -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26, *) {
-            if prominent {
-                buttonStyle(.glassProminent).tint(Color.accentColor)
-            } else {
-                buttonStyle(.glass)
-            }
-        } else {
-            plainButton(prominent: prominent)
-        }
-        #else
-        plainButton(prominent: prominent)
-        #endif
-    }
-
-    @ViewBuilder
-    private func plainButton(prominent: Bool) -> some View {
-        if prominent {
-            buttonStyle(.borderedProminent).tint(Color.accentColor)
-        } else {
-            buttonStyle(.bordered)
-        }
-    }
-}
-
-extension AppModel {
-    var stateTitle: String {
-        switch status?.engine {
-        case .running?:
-            return status?.routeMode == .tun
-                ? String(localized: "Connected (TUN)") : String(localized: "Connected (System proxy)")
-        case .starting?: return String(localized: "Connecting…")
-        case .failed?: return String(localized: "Connection failed")
-        default: return String(localized: "Not connected")
-        }
-    }
-
-    var exitIpText: String {
-        guard let exit = exitIp else { return "—" }
-        return exit.country.map { "\(exit.ip)  \($0)" } ?? exit.ip
-    }
-
-    var whitelistSummary: String {
-        let entries = whitelist?.entries ?? []
-        if entries.isEmpty { return String(localized: "No tokens or links yet") }
-        let applied = entries.filter { $0.result?.outcome == .applied }.count
-        return String(localized: "\(applied) of \(entries.count) whitelisted")
-    }
-}
-
-extension Profile {
-    /// The core names the share-link profile in English; show it in the user's language instead.
-    var title: String {
-        kind == .links ? String(localized: "Share links") : name
     }
 }

@@ -1,68 +1,43 @@
 #!/usr/bin/env bash
-# Builds dist/po0-clash.app and dist/po0-clash-macos.zip, with the web interface of apps/windows in
-# Contents/Resources/web. ARCHS="arm64 x86_64" makes a universal app;
-# WITH_E2E=1 also builds the real-flow checker dist/po0-e2e (scripts/e2e.sh).
+# Builds dist/po0-clash.app and dist/po0-clash-macos.zip using the native SwiftUI macOS UI and GoCore.
 set -euo pipefail
 
 app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 root="$(cd "$app_dir/../.." && pwd)"
 archs="${ARCHS:-$(uname -m)}"
 version="${VERSION:-}"
-if [[ -z "$version" && -f "$root/Cargo.toml" ]]; then
-  version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$root/Cargo.toml" | head -n1)"
+if [[ -z "$version" && -f "$root/apps/android/app/build.gradle.kts" ]]; then
+  version="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' "$root/apps/android/app/build.gradle.kts" | head -n1)"
 fi
-version="${version:-0.1.0}"
+version="${version:-8.9.0}"
 build_number="${BUILD_NUMBER:-1}"
 bundle_id=io.github.yuuukicreation.po0clash
 work="$app_dir/.build/bundle"
 dist="$app_dir/dist"
 app="$dist/po0-clash.app"
-export MACOSX_DEPLOYMENT_TARGET=13.0
-
-rust_target() {
-  case "$1" in
-    arm64) echo aarch64-apple-darwin ;;
-    x86_64) echo x86_64-apple-darwin ;;
-    *) echo "unsupported arch: $1" >&2; exit 1 ;;
-  esac
-}
+export MACOSX_DEPLOYMENT_TARGET=14.0
 
 go_arch() {
   case "$1" in
     arm64) echo arm64 ;;
     x86_64) echo amd64 ;;
+    *) echo "unsupported arch: $1" >&2; exit 1 ;;
   esac
 }
 
 build_core() {
-  local swift_dir="$app_dir/Sources/Po0FFI" header_dir="$app_dir/Sources/Po0FFIFFI" out="$work/bindings"
-  rm -rf "$swift_dir" "$header_dir" "$app_dir/.ffi" "$out"
-  local libs=() arch target
+  local gocore_dir="$root/core-go" out_dir="$app_dir/.gocore" header_dir="$app_dir/Sources/Po0CoreC"
+  rm -rf "$out_dir"
+  mkdir -p "$out_dir" "$header_dir"
+  local libs=() arch out
   for arch in $archs; do
-    target="$(rust_target "$arch")"
-    rustup target add "$target" >/dev/null
-    cargo build --manifest-path "$root/Cargo.toml" -p po0-ffi --release --target "$target"
-    libs+=("$root/target/$target/release/libpo0_ffi.a")
+    out="$work/libpo0core-$arch.a"
+    (cd "$gocore_dir" && CGO_ENABLED=1 GOOS=darwin GOARCH="$(go_arch "$arch")" \
+      go build -trimpath -buildmode=c-archive -o "$out" ./capi)
+    libs+=("$out")
+    cp "${out%.a}.h" "$header_dir/libpo0core.h"
   done
-  mkdir -p "$app_dir/.ffi/lib" "$swift_dir" "$header_dir" "$out"
-  lipo -create "${libs[@]}" -output "$app_dir/.ffi/lib/libpo0_ffi.a"
-
-  # Release builds strip the UniFFI metadata, so the bindings come from an unstripped host debug build.
-  cargo build --manifest-path "$root/Cargo.toml" -p po0-ffi
-  cargo run --manifest-path "$root/Cargo.toml" -p po0-ffi --features cli --bin uniffi-bindgen -- \
-    generate --library "$root/target/debug/libpo0_ffi.dylib" --language swift --out-dir "$out"
-  local swift_files=("$out"/*.swift) maps=("$out"/*.modulemap)
-  if [[ ${#swift_files[@]} -ne 1 || ${#maps[@]} -ne 1 ]]; then
-    echo "expected one Swift file and one module map from uniffi-bindgen, got: $(ls "$out")" >&2
-    exit 1
-  fi
-  cp "${swift_files[0]}" "$swift_dir/Po0FFI.swift"
-  cp "$out"/*.h "$header_dir/"
-  cp "${maps[0]}" "$header_dir/module.modulemap"
-  if ! grep -q 'module Po0FFIFFI' "$header_dir/module.modulemap"; then
-    echo "the FFI module must be Po0FFIFFI (crates/ffi/uniffi.toml)" >&2
-    exit 1
-  fi
+  lipo -create "${libs[@]}" -output "$out_dir/libpo0core.a"
 }
 
 build_mihomo() {
@@ -80,14 +55,6 @@ build_mihomo() {
   lipo -create "${outs[@]}" -output "$work/mihomo"
 }
 
-build_web() {
-  (cd "$root/apps/windows" && npm ci --no-fund --no-audit && npm run build)
-  if [[ ! -f "$root/apps/windows/dist/index.html" ]]; then
-    echo "the web interface build left no apps/windows/dist/index.html" >&2
-    exit 1
-  fi
-}
-
 make_icon() {
   local set="$work/AppIcon.iconset" src="$app_dir/Resources/AppIcon.png" size
   rm -rf "$set"
@@ -100,20 +67,12 @@ make_icon() {
 }
 
 build_app() {
-  local bins=() e2e=() arch bin_dir
+  local bins=() arch bin_dir
   for arch in $archs; do
     swift build --package-path "$app_dir" -c release --arch "$arch" --product po0-clash
     bin_dir="$(swift build --package-path "$app_dir" -c release --arch "$arch" --show-bin-path)"
     bins+=("$bin_dir/po0-clash")
-    if [[ "${WITH_E2E:-}" == 1 ]]; then
-      swift build --package-path "$app_dir" -c release --arch "$arch" --product po0-e2e
-      e2e+=("$bin_dir/po0-e2e")
-    fi
   done
-  if [[ "${WITH_E2E:-}" == 1 ]]; then
-    lipo -create "${e2e[@]}" -output "$dist/po0-e2e"
-    codesign --force --sign - "$dist/po0-e2e"
-  fi
 
   plutil -lint "$app_dir"/Resources/*.lproj/Localizable.* >/dev/null
   rm -rf "$app"
@@ -125,7 +84,6 @@ build_app() {
   plutil -replace CFBundleVersion -string "$build_number" "$app/Contents/Info.plist"
   cp -R "$app_dir"/Resources/*.lproj "$app/Contents/Resources/"
   cp "$app_dir"/Resources/MenuBarIcon*.png "$app/Contents/Resources/"
-  cp -R "$root/apps/windows/dist" "$app/Contents/Resources/web"
   make_icon "$app/Contents/Resources/AppIcon.icns"
 
   codesign --force --sign - "$app/Contents/MacOS/mihomo"
@@ -138,6 +96,5 @@ build_app() {
 mkdir -p "$work" "$dist"
 build_core
 build_mihomo
-build_web
 build_app
 echo "built $app ($version, $archs)"

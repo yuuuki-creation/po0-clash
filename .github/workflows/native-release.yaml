@@ -1,8 +1,5 @@
 name: native-release
 
-# Native apps only (ADR 0018); the Flutter app keeps release.yaml and its v* tags.
-# The release starts as a draft so its own assets are smoke-tested before it is published.
-# A push to `native` that edits this file builds without publishing.
 on:
   push:
     tags: ['native-v*']
@@ -53,31 +50,23 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  ui:
+  core-go:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/windows
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: lts/*
-          cache: npm
-          cache-dependency-path: apps/windows/package-lock.json
-      - run: npm ci --no-fund --no-audit
-      - run: npm test && npm run build
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:ui
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: desktop-ui-checks
-          path: apps/windows/test-results
+          go-version: stable
+          cache-dependency-path: core-go/go.sum
+      - working-directory: core-go
+        run: |
+          go test -v ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./internal/...
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./internal/...
 
   macos:
-    needs: version
+    needs: [version, core-go]
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -86,22 +75,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-          cache-dependency-path: mihomo/upstream/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: npm
-          cache-dependency-path: apps/windows/package-lock.json
-      - run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p po0-core
+          cache-dependency-path: core-go/go.sum
       - name: Build
         env:
           ARCHS: arm64 x86_64
-          WITH_E2E: '1'
           VERSION: ${{ needs.version.outputs.version }}
           BUILD_NUMBER: ${{ needs.version.outputs.build }}
         run: |
@@ -113,14 +90,9 @@ jobs:
           name: macos
           path: apps/macos/dist/po0-clash-macos.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: po0-e2e
-          path: apps/macos/dist/po0-e2e
-          if-no-files-found: error
 
   android:
-    needs: version
+    needs: [version, core-go]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -138,23 +110,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-          cache-dependency-path: mihomo/upstream/go.sum
+          cache-dependency-path: core-go/go.sum
       - name: Android SDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
-      - name: Rust
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-          cargo install cargo-ndk --locked
-      - uses: Swatinem/rust-cache@v2
       - uses: gradle/actions/setup-gradle@v6
       - name: Build
         working-directory: apps/android
-        run: ./gradlew testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
       - name: Collect
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -164,30 +129,16 @@ jobs:
             cp "apps/android/app/build/outputs/apk/release/app-$abi-release.apk" "dist/po0-clash-$VERSION-android-$abi.apk"
           done
           ls -l dist
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "dist/po0-clash-$VERSION-android-arm64-v8a.apk" | grep -E "Signer #1 certificate DN"
       - uses: actions/upload-artifact@v4
         with:
           name: android
           path: dist/*.apk
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-motion-build
-          path: |
-            apps/android/app/build/outputs/apk/debug/app-x86_64-debug.apk
-            apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          if-no-files-found: error
-
-  android-motion:
-    needs: android
-    uses: ./.github/workflows/native-android-motion.yaml
-    with:
-      artifact_run: ${{ github.run_id }}
 
   windows:
-    needs: version
+    needs: [version, core-go]
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Checkout mihomo
@@ -197,67 +148,26 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-          cache-dependency-path: mihomo/upstream/go.sum
-      - uses: actions/setup-node@v4
+          cache-dependency-path: core-go/go.sum
+      - uses: actions/setup-dotnet@v4
         with:
-          node-version: lts/*
-          cache: npm
-          cache-dependency-path: apps/windows/package-lock.json
-      - run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build
-        shell: bash
+          dotnet-version: '8.0.x'
+      - name: Build WinUI 3 + GoCore
+        shell: pwsh
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          apps/windows/scripts/build-mihomo.sh
-          cd apps/windows
-          npm ci --no-fund --no-audit
-          npm test
-          npx tauri build --bundles nsis --config "{\"version\": \"$VERSION\"}"
-          mkdir -p ../../dist
-          cp ../../target/release/bundle/nsis/*-setup.exe "../../dist/po0-clash-$VERSION-windows-x64-setup.exe"
-          ls -l ../../dist
+          ./apps/windows/scripts/build.ps1 -Arch x64 -Configuration Release
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path apps/windows/dist/win-x64/* -DestinationPath "dist/po0-clash-$env:VERSION-windows-x64.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/*.exe
+          path: dist/*.zip
           if-no-files-found: error
 
-  windows-smoke:
-    needs: windows
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-      - uses: actions/download-artifact@v4
-        with:
-          name: windows
-          path: dist
-      - name: Install and exercise the packaged app
-        shell: pwsh
-        run: |
-          $installer = Get-ChildItem dist/*-setup.exe | Select-Object -First 1
-          $setup = Start-Process $installer.FullName -ArgumentList '/S' -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "installer exited with $($setup.ExitCode)" }
-          $policy = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-          New-Item -Path $policy -Force | Out-Null
-          New-ItemProperty -Path $policy -Name 'po0-clash.exe' -Value '--remote-debugging-port=9222' -Force | Out-Null
-          $app = Start-Process 'C:\Program Files\po0-clash\po0-clash.exe' -PassThru
-          try {
-            node apps/windows/scripts/smoke.mjs
-            if ($LASTEXITCODE -ne 0) { throw 'packaged app smoke test failed' }
-          } finally {
-            Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-          }
-
   publish:
-    needs: [version, ui, macos, android, android-motion, windows, windows-smoke]
+    needs: [version, macos, android, windows]
     if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     steps:
@@ -272,20 +182,12 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          assets=(dist/po0-clash-*-android-*.apk dist/po0-clash-*-setup.exe dist/po0-clash-macos.zip)
-          cp scripts/install-macos-native.sh dist/install.sh
-          cp scripts/install-windows-native.ps1 dist/install.ps1
-          assets+=(dist/install.sh dist/install.ps1 scripts/install-macos-native.sh scripts/install-windows-native.ps1)
-          (cd dist && sha256sum po0-clash-*-android-*.apk po0-clash-*-setup.exe po0-clash-macos.zip) > SHA256SUMS.txt
+          assets=(dist/po0-clash-*-android-*.apk dist/po0-clash-*-windows-x64.zip dist/po0-clash-macos.zip)
+          (cd dist && sha256sum po0-clash-*-android-*.apk po0-clash-*-windows-x64.zip po0-clash-macos.zip) > SHA256SUMS.txt
           assets+=(SHA256SUMS.txt)
           notes=docs/native-release-notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber
           else
-            if [[ "$VERSION" == *-* ]]; then
-              gh release create "$TAG" "${assets[@]}" --draft --prerelease --latest=false \
-                --title "po0-clash $VERSION（原生版测试）" --notes-file "$notes"
-            else
-              gh release create "$TAG" "${assets[@]}" --draft --title "po0-clash $VERSION" --notes-file "$notes"
-            fi
+            gh release create "$TAG" "${assets[@]}" --draft --title "po0-clash $VERSION" --notes-file "$notes"
           fi

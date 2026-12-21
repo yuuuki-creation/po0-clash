@@ -1,7 +1,20 @@
 import AppKit
 import Foundation
-import Po0FFI
+import Po0Core
 import Po0System
+
+enum SidebarTab: String, CaseIterable, Identifiable {
+    case overview
+    case proxies
+    case profiles
+    case whitelist
+    case connections
+    case rules
+    case logs
+    case settings
+
+    var id: String { rawValue }
+}
 
 @MainActor
 final class MenuTraffic: ObservableObject {
@@ -13,232 +26,290 @@ final class MenuTraffic: ObservableObject {
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
+    @Published var selectedTab: SidebarTab = .overview
     @Published private(set) var status: Status?
-    let menuTraffic = MenuTraffic()
-    @Published private(set) var exitIp: ExitIp?
+    @Published private(set) var exitIp: ExitIP?
     @Published private(set) var appSettings: AppSettings? {
         didSet {
             Theme.apply(appSettings)
             Hotkeys.shared.register(appSettings?.hotkeys ?? [])
-            updateTrafficTimer()
         }
     }
+    @Published private(set) var engineOptions: EngineOptions?
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var groups: [ProxyGroup] = []
     @Published private(set) var whitelist: WhitelistState?
+    @Published private(set) var connections: Connections = Connections(uploadTotal: 0, downloadTotal: 0, items: [])
+    @Published private(set) var rules: [Rule] = []
+    @Published private(set) var logs: [LogEntry] = []
+    @Published private(set) var scripts: [Script] = []
+    @Published private(set) var geoFiles: [GeoFile] = []
+    @Published private(set) var licenses: [License] = []
     @Published private(set) var testingGroups: Set<String> = []
     @Published private(set) var busy = false
     @Published private(set) var launchError: String?
-    @Published var notice: String? {
-        didSet {
-            if let notice { MainWindow.shared.emit("shell-error", notice) }
-        }
-    }
-    @Published private var proxyPort: UInt16?
+    @Published var notice: String?
+    @Published var engineCrashMessage: String?
+
+    let menuTraffic = MenuTraffic()
     var showsMenuBarSpeed: Bool { appSettings?.traySpeed ?? true }
 
-    var proxyCommand: String? {
-        guard let port = proxyPort, port != 0 else { return nil }
-        let proxy = "http://127.0.0.1:\(port)"
-        return "export https_proxy=\(proxy) http_proxy=\(proxy) all_proxy=\(proxy)"
-    }
-
     private var client: CoreClient?
-    private var readyWaiters: [CheckedContinuation<Void, Never>] = []
-    private var launchNotice: LaunchCheck?
     private let network = NetworkWatcher()
-    private var trafficTimer: Timer?
-    private var traffic: Traffic?
-    private var trafficPollInFlight = false
-    private var trafficGeneration = 0
-    private var exitIpTask: Task<Void, Never>?
-    private var exitIpFetchedAt: Date?
-    private var menuVisible = false
-    private var busyCount = 0
-    private var settingsSaveTask: Task<Void, Never>?
-    private var pendingSettings: AppSettings?
-    private var settingsRevision: UInt64 = 0
-    private var measuredDelays: [String: UInt32] = [:]
-    private var acceptsLinks = false
-    private var pendingLinks: [URL] = []
+    private var pollTimer: Timer?
+    private var lastEngineFailed = false
 
-    private static let tunDenied = String(
-        localized: "TUN was not authorized, so po0-clash keeps using the system proxy."
-    )
+    var isOn: Bool { status?.engine.isOn == true }
+    var isRunning: Bool { status?.engine.isRunning == true }
+    var hasCore: Bool { client != nil }
 
-    var isOn: Bool {
-        switch status?.engine {
-        case .starting?, .running?: return true
-        default: return false
-        }
+    var selectedProfile: Profile? {
+        profiles.first(where: \.selected) ?? profiles.first
     }
 
-    var isRunning: Bool {
-        if case .running? = status?.engine { return true }
-        return false
+    var currentNodeDelay: UInt32? {
+        guard let current = status?.currentNode else { return nil }
+        for g in groups {
+            if let n = g.nodes.first(where: { $0.name == current }) {
+                return n.delay
+            }
+        }
+        return nil
     }
 
     func launch(atLogin: Bool) {
         Task {
             do {
                 let options = try await background { try AppPaths.coreOptions() }
-                let forwarder = ChangeForwarder { change in
+                let client = try await CoreClient.open(options) { change in
                     Task { @MainActor in AppModel.shared.handle(change) }
                 }
-                let client = try await CoreClient.open(options, listener: forwarder)
                 self.client = client
-                logger.notice("core ready")
-                let launchCheck = try await client.launchStarted()
-                if launchCheck.recovery != .normal {
-                    logger.notice("previous launch did not finish: \(String(describing: launchCheck.recovery), privacy: .public)")
-                    launchNotice = launchCheck
-                }
+                let check = try await client.launchStarted()
                 await refreshAll()
-                releaseWaiters()
-                adoptLegacySettings()
                 AppLanguage.store(appSettings?.language)
-                if appSettings?.disclaimerAccepted == false, !Showcase.isScripted, !confirmDisclaimer() {
-                    NSApp.terminate(nil)
-                    return
+                if !atLogin, appSettings?.silentLaunch != true {
+                    MainWindow.shared.show()
                 }
-                if !atLogin, !Showcase.keepsWindowClosed, appSettings?.silentLaunch != true { MainWindow.shared.show() }
-                acceptsLinks = true
-                let links = pendingLinks
-                pendingLinks = []
-                openLinks(links)
                 await adoptInstalledTunEngine()
                 network.start {
                     Task { try? await client.networkChanged() }
                 }
+                startPolling()
                 let resume = atLogin ? (try? await client.wasConnected()) == true : false
-                if launchCheck.recovery == .normal, resume || appSettings?.autoConnect == true {
-                    await connect()?.value
+                if check.recovery == "normal", resume || appSettings?.autoConnect == true {
+                    setConnected(true)
                 }
                 try? await client.launchFinished()
             } catch {
-                launchError = describe(error)
-                releaseWaiters()
-                logger.error("core failed to start: \(self.launchError ?? "", privacy: .public)")
-                if !Showcase.keepsWindowClosed { MainWindow.shared.show() }
+                launchError = error.localizedDescription
+                MainWindow.shared.show()
             }
         }
     }
 
     func shutdown(then done: @escaping () -> Void) {
-        logger.notice("shutting down")
         network.stop()
-        trafficTimer?.invalidate()
-        trafficTimer = nil
+        pollTimer?.invalidate()
+        pollTimer = nil
         guard let client else { return done() }
         var finished = false
         let finish = {
             guard !finished else { return }
             finished = true
-            logger.notice("shutdown finished")
             done()
         }
         client.shutdown(then: finish)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 8) { onMainRunLoop(finish) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5) { onMainRunLoop(finish) }
     }
 
-    var hasCore: Bool { client != nil }
-
-    /// The page can load before the core has opened; its commands wait here instead of failing.
-    func coreClient() async throws -> CoreClient {
-        if client == nil, launchError == nil {
-            await withCheckedContinuation { readyWaiters.append($0) }
+    private func startPolling() {
+        pollTimer?.invalidate()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.pollTick() }
         }
-        guard let client else { throw MessageError(launchError ?? "the core is not available") }
-        return client
     }
 
-    private func releaseWaiters() {
-        let waiters = readyWaiters
-        readyWaiters = []
-        for waiter in waiters { waiter.resume() }
+    private func pollTick() async {
+        guard let client else { return }
+        if isRunning {
+            if let t = try? await client.traffic() {
+                menuTraffic.speed = t
+                menuTraffic.icon = showsMenuBarSpeed ? MenuBarIcon.image(speed: t) : MenuBarIcon.mark
+            }
+            if selectedTab == .connections {
+                if let c = try? await client.connections() { connections = c }
+            }
+            if selectedTab == .logs {
+                if let l = try? await client.logs() { logs = l }
+            }
+        } else {
+            menuTraffic.speed = nil
+            menuTraffic.icon = MenuBarIcon.mark
+        }
     }
 
-    func takeLaunchNotice() -> LaunchCheck? {
-        defer { launchNotice = nil }
-        return launchNotice
+    private func handle(_ change: Change) {
+        Task {
+            switch change {
+            case .status:
+                await refreshStatus()
+                if isRunning {
+                    await refreshGroups()
+                    await refreshRules()
+                    await refreshExitIP()
+                }
+            case .profiles:
+                await refreshProfiles()
+            case .groups:
+                await refreshGroups()
+            case .whitelist:
+                await refreshWhitelist()
+            }
+        }
     }
 
-    // MARK: Connection
+    func refreshAll() async {
+        await refreshStatus()
+        await refreshSettings()
+        await refreshProfiles()
+        await refreshWhitelist()
+        await refreshScripts()
+        await refreshGeoFiles()
+        await refreshLicenses()
+        if isRunning {
+            await refreshGroups()
+            await refreshRules()
+            await refreshConnections()
+            await refreshLogs()
+            await refreshExitIP()
+        }
+    }
+
+    func refreshStatus() async {
+        guard let client else { return }
+        if let s = try? await client.status() {
+            status = s
+            if s.engine.isFailed, !lastEngineFailed {
+                lastEngineFailed = true
+                engineCrashMessage = s.engine.message ?? "内核异常退出"
+            } else if !s.engine.isFailed {
+                lastEngineFailed = false
+            }
+        }
+    }
+
+    func refreshSettings() async {
+        guard let client else { return }
+        if let s = try? await client.appSettings() { appSettings = s }
+        if let o = try? await client.engineOptions() { engineOptions = o }
+    }
+
+    func refreshProfiles() async {
+        guard let client else { return }
+        if let p = try? await client.profiles() { profiles = p }
+    }
+
+    func refreshGroups() async {
+        guard let client else { return }
+        if let g = try? await client.groups() { groups = g }
+    }
+
+    func refreshWhitelist() async {
+        guard let client else { return }
+        if let w = try? await client.whitelist() { whitelist = w }
+    }
+
+    func refreshConnections() async {
+        guard let client else { return }
+        if let c = try? await client.connections() { connections = c }
+    }
+
+    func refreshRules() async {
+        guard let client else { return }
+        if let r = try? await client.rules() { rules = r }
+    }
+
+    func refreshLogs() async {
+        guard let client else { return }
+        if let l = try? await client.logs() { logs = l }
+    }
+
+    func refreshScripts() async {
+        guard let client else { return }
+        if let s = try? await client.scripts() { scripts = s }
+    }
+
+    func refreshGeoFiles() async {
+        guard let client else { return }
+        if let g = try? await client.geoFiles() { geoFiles = g }
+    }
+
+    func refreshLicenses() async {
+        guard let client else { return }
+        if let l = try? await client.licenses() { licenses = l }
+    }
+
+    func refreshExitIP() async {
+        guard let client else { return }
+        if let ip = try? await client.exitIp() { exitIp = ip }
+    }
+
+    // MARK: Engine & Routing
 
     func setConnected(_ on: Bool) {
-        if on {
-            connect()
-        } else {
-            command { try await $0.stop() }
+        runAction { client in
+            if on {
+                try await self.prepareRoute(client)
+                try await client.start()
+            } else {
+                try await client.stop()
+            }
+            await self.refreshStatus()
         }
     }
 
-    func reconnect() {
-        command { client in
+    func restartEngine() {
+        runAction { client in
             try await client.stop()
             try await self.prepareRoute(client)
             try await client.start()
-        }
-    }
-
-    @discardableResult
-    private func connect() -> Task<Void, Never>? {
-        command { client in
-            try await self.prepareRoute(client)
-            try await client.start()
+            await self.refreshStatus()
         }
     }
 
     func setMode(_ mode: Mode) {
-        command { try await $0.setMode(mode) }
+        runAction { client in
+            try await client.setMode(mode)
+            await self.refreshStatus()
+        }
     }
 
     func setRouteMode(_ mode: RouteMode) {
-        command { client in
-            if try await !self.applyRoute(mode, client) { self.notice = Self.tunDenied }
+        runAction { client in
+            if mode == .tun {
+                guard let engine = await self.installTunEngine() else {
+                    self.notice = "未获得管理员授权，继续使用系统代理。"
+                    return
+                }
+                try await client.setMihomoPath(engine)
+            } else if let bundled = AppPaths.bundledMihomo {
+                try await client.setMihomoPath(bundled)
+            }
+            try await client.setRouteMode(mode)
+            await self.refreshStatus()
         }
     }
 
-    func selectProfile(_ id: String) {
-        command { try await $0.selectProfile(id) }
-    }
-
-    func start() async throws {
-        try await engineCommand { client in
-            try await self.prepareRoute(client)
-            try await client.start()
-        }
-    }
-
-    func changeRoute(_ mode: RouteMode) async throws {
-        try await engineCommand { client in
-            if try await !self.applyRoute(mode, client) { throw MessageError(Self.tunDenied) }
-        }
-    }
-
-    /// False when TUN was asked for and the administrator prompt was declined; the route is then left as it was.
-    private func applyRoute(_ mode: RouteMode, _ client: CoreClient) async throws -> Bool {
-        if mode == .tun {
-            guard let engine = await installTunEngine() else { return false }
-            try await client.setMihomoPath(engine)
-        } else if let bundled = AppPaths.bundledMihomo {
-            try await client.setMihomoPath(bundled)
-        }
-        try await client.setRouteMode(mode)
-        return true
-    }
-
-    /// A saved TUN choice can outlive the root copy (an app update changes the bundled binary), so connecting
-    /// re-checks it and falls back to the system proxy when the user declines the prompt.
     private func prepareRoute(_ client: CoreClient) async throws {
-        guard (try await client.status()).routeMode == .tun else { return }
+        guard status?.routeMode == .tun else { return }
         if let engine = await installTunEngine() {
             try await client.setMihomoPath(engine)
             return
         }
         if let bundled = AppPaths.bundledMihomo { try await client.setMihomoPath(bundled) }
         try await client.setRouteMode(.systemProxy)
-        notice = Self.tunDenied
+        notice = "未获得管理员授权，已回退为系统代理。"
     }
 
     private func installTunEngine() async -> String? {
@@ -252,344 +323,251 @@ final class AppModel: ObservableObject {
         if ready { try? await client.setMihomoPath(TunEngine.installedPath) }
     }
 
+    // MARK: Proxies
+
+    func selectNode(group: String, node: String) {
+        runAction { client in
+            try await client.selectNode(group: group, node: node)
+            await self.refreshGroups()
+            await self.refreshStatus()
+        }
+    }
+
+    func testDelay(group: String) {
+        guard let client, !testingGroups.contains(group) else { return }
+        let nodes = groups.first(where: { $0.name == group })?.nodes.map(\.name) ?? []
+        guard !nodes.isEmpty else { return }
+        testingGroups.insert(group)
+        Task {
+            defer { testingGroups.remove(group) }
+            await withTaskGroup(of: Void.self) { tg in
+                for name in nodes {
+                    tg.addTask { _ = try? await client.testNodeDelay(name) }
+                }
+            }
+            await refreshGroups()
+        }
+    }
+
+    func testSingleNode(_ node: String) {
+        runAction { client in
+            _ = try await client.testNodeDelay(node)
+            await self.refreshGroups()
+        }
+    }
+
     // MARK: Profiles
 
-    /// A clash://install-config link that opens the app waits until the core is ready and the disclaimer is accepted.
-    func openLinks(_ links: [URL]) {
-        guard acceptsLinks else {
-            pendingLinks += links
-            return
+    func addSubscription(_ url: String) async throws {
+        guard let client else { throw CoreError("核心未就绪") }
+        _ = try await client.addSubscription(url)
+        await refreshProfiles()
+    }
+
+    func importLinks(name: String, text: String) async throws -> ImportResult {
+        guard let client else { throw CoreError("核心未就绪") }
+        let res = try await client.importLinks(name: name, text: text)
+        await refreshProfiles()
+        return res
+    }
+
+    func importFile(name: String, content: String) async throws {
+        guard let client else { throw CoreError("核心未就绪") }
+        _ = try await client.importFile(name: name, content: content)
+        await refreshProfiles()
+    }
+
+    func updateProfile(_ id: String) {
+        runAction { client in
+            _ = try await client.updateProfile(id)
+            await self.refreshProfiles()
         }
+    }
+
+    func updateAllProfiles() {
+        runAction { client in
+            for p in self.profiles where p.kind == "subscription" {
+                _ = try? await client.updateProfile(p.id)
+            }
+            await self.refreshProfiles()
+        }
+    }
+
+    func selectProfile(_ id: String) {
+        runAction { client in
+            try await client.selectProfile(id)
+            await self.refreshProfiles()
+            await self.refreshStatus()
+        }
+    }
+
+    func editProfile(_ id: String, edit: ProfileEdit) async throws {
+        guard let client else { throw CoreError("核心未就绪") }
+        _ = try await client.editProfile(id, edit)
+        await refreshProfiles()
+    }
+
+    func removeProfile(_ id: String) {
+        runAction { client in
+            try await client.removeProfile(id)
+            await self.refreshProfiles()
+        }
+    }
+
+    func loadProfileOverride(_ id: String) async -> ProfileOverride {
+        guard let client else { return .empty }
+        return (try? await client.profileOverride(id)) ?? .empty
+    }
+
+    func saveProfileOverride(_ id: String, _ ov: ProfileOverride) async throws {
+        guard let client else { throw CoreError("核心未就绪") }
+        try await client.setProfileOverride(id, ov)
+    }
+
+    // MARK: Whitelist
+
+    func whitelistNow() {
+        runAction { client in
+            try await client.whitelistNow()
+            await self.refreshWhitelist()
+        }
+    }
+
+    func addWhitelist(text: String, name: String, slot: UInt8?, intervalSecs: UInt32) async throws {
+        guard let client else { throw CoreError("核心未就绪") }
+        _ = try await client.addWhitelistEntries(text: text, name: name, slot: slot, intervalSecs: intervalSecs)
+        await refreshWhitelist()
+    }
+
+    func updateWhitelistEntry(
+        id: String, name: String, text: String?, enabled: Bool?, slot: UInt8?, clearSlot: Bool, intervalSecs: UInt32
+    ) async throws {
+        guard let client else { throw CoreError("核心未就绪") }
+        try await client.updateWhitelistEntry(
+            id: id, name: name, text: text, enabled: enabled, slot: slot, clearSlot: clearSlot, intervalSecs: intervalSecs
+        )
+        await refreshWhitelist()
+    }
+
+    func removeWhitelistEntry(_ id: String) {
+        runAction { client in
+            try await client.removeWhitelistEntry(id)
+            await self.refreshWhitelist()
+        }
+    }
+
+    // MARK: Connections, Rules, Logs
+
+    func closeConnection(_ id: String) {
+        runAction { client in
+            try await client.closeConnection(id)
+            await self.refreshConnections()
+        }
+    }
+
+    func closeAllConnections() {
+        runAction { client in
+            try await client.closeAllConnections()
+            await self.refreshConnections()
+        }
+    }
+
+    func clearLogs() {
+        runAction { client in
+            try await client.clearLogs()
+            await self.refreshLogs()
+        }
+    }
+
+    func matchRule(_ input: String) async throws -> RuleMatch {
+        guard let client else { throw CoreError("核心未就绪") }
+        return try await client.matchRule(input)
+    }
+
+    // MARK: Settings, Scripts, Geo, Backup
+
+    func saveAppSettings(_ settings: AppSettings) {
+        appSettings = settings
+        runAction { client in
+            try await client.setAppSettings(settings)
+        }
+    }
+
+    func saveEngineOptions(_ options: EngineOptions) {
+        engineOptions = options
+        runAction { client in
+            try await client.setEngineOptions(options)
+        }
+    }
+
+    func saveScript(_ script: Script) async throws {
+        guard let client else { throw CoreError("核心未就绪") }
+        _ = try await client.saveScript(script)
+        await refreshScripts()
+    }
+
+    func removeScript(_ id: String) {
+        runAction { client in
+            try await client.removeScript(id)
+            await self.refreshScripts()
+        }
+    }
+
+    func updateGeo() {
+        runAction { client in
+            try await client.updateGeo()
+            await self.refreshGeoFiles()
+            self.notice = "地理数据库已更新。"
+        }
+    }
+
+    func flushDnsCache() {
+        runAction { client in
+            try await client.flushDnsCache()
+            self.notice = "DNS 缓存已刷新。"
+        }
+    }
+
+    func exportBackup() async throws -> Data {
+        guard let client else { throw CoreError("核心未就绪") }
+        return try await client.backup()
+    }
+
+    func restoreBackup(_ data: Data, scope: String = "all") async throws {
+        guard let client else { throw CoreError("核心未就绪") }
+        try await client.restore(data, scope: scope)
+        await refreshAll()
+    }
+
+    func checkUpdate() async throws -> Release? {
+        guard let client else { throw CoreError("核心未就绪") }
+        return try await client.checkUpdate()
+    }
+
+    func openLinks(_ links: [URL]) {
         for link in links {
             guard link.host == "install-config",
                   let address = URLComponents(url: link, resolvingAgainstBaseURL: false)?
                       .queryItems?.first(where: { $0.name == "url" })?.value
             else { continue }
-            MainWindow.shared.show(page: "profiles")
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Add Subscription")
-            alert.informativeText = String(localized: "Add the subscription at \(address)?")
-            alert.addButton(withTitle: String(localized: "Add"))
-            alert.addButton(withTitle: String(localized: "Cancel"))
-            activateApp()
-            guard alert.runModal() == .alertFirstButtonReturn else { continue }
-            attempt { _ = try await $0.addSubscription(address) }
-        }
-    }
-
-    // MARK: Proxies
-
-    func selectNode(group: String, node: String) {
-        attempt { client in
-            try await client.selectNode(group: group, node: node)
-            await self.refreshGroups()
-        }
-    }
-
-    func testDelay(_ group: String) {
-        guard let client, !testingGroups.contains(group) else { return }
-        let nodes = groups.first(where: { $0.name == group })?.nodes.map(\.name) ?? []
-        guard !nodes.isEmpty else { return }
-        let profile = status?.profileId
-        testingGroups.insert(group)
-        Task {
-            defer { testingGroups.remove(group) }
-            let concurrency = min(6, nodes.count)
-            var nextIndex = concurrency
-            await withTaskGroup(of: (String, UInt32).self) { taskGroup in
-                for name in nodes.prefix(concurrency) {
-                    taskGroup.addTask {
-                        let delay = (try? await client.testNodeDelay(name)) ?? 0
-                        return (name, delay)
-                    }
-                }
-                for await (name, delay) in taskGroup {
-                    guard profile == status?.profileId else {
-                        taskGroup.cancelAll()
-                        return
-                    }
-                    measuredDelays[name] = delay
-                    groups = groups.map { withMeasuredDelays($0) }
-                    if nextIndex < nodes.count {
-                        let nextName = nodes[nextIndex]
-                        nextIndex += 1
-                        taskGroup.addTask {
-                            let d = (try? await client.testNodeDelay(nextName)) ?? 0
-                            return (nextName, d)
-                        }
-                    }
-                }
+            selectedTab = .profiles
+            MainWindow.shared.show()
+            Task {
+                try? await addSubscription(address)
             }
         }
     }
 
-    private func confirmDisclaimer() -> Bool {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Disclaimer")
-        alert.informativeText = String(
-            localized: "This software is intended only for non-commercial uses such as learning and research. Using it for any commercial purpose is strictly prohibited; any commercial activity is unrelated to this software."
-        )
-        alert.addButton(withTitle: String(localized: "Agree"))
-        alert.addButton(withTitle: String(localized: "Quit"))
-        activateApp()
-        let agreed = alert.runModal() == .alertFirstButtonReturn
-        if agreed { updateAppSettings { $0.disclaimerAccepted = true } }
-        return agreed
-    }
-
-    // MARK: Settings
-
-    /// The menu bar speed switch lived in this app's own defaults before the core kept app settings.
-    private func adoptLegacySettings() {
-        let defaults = UserDefaults.standard
-        guard let traySpeed = defaults.object(forKey: "showsMenuBarSpeed") as? Bool else { return }
-        defaults.removeObject(forKey: "showsMenuBarSpeed")
-        if !traySpeed { updateAppSettings { $0.traySpeed = false } }
-    }
-
-    func updateAppSettings(_ change: (inout AppSettings) -> Void) {
-        guard client != nil, var next = appSettings else { return }
-        change(&next)
-        appSettings = next
-        settingsRevision += 1
-        pendingSettings = next
-        guard settingsSaveTask == nil else { return }
-        settingsSaveTask = Task { await saveAppSettings() }
-    }
-
-    private func saveAppSettings() async {
-        defer { settingsSaveTask = nil }
+    private func runAction(_ work: @escaping (CoreClient) async throws -> Void) {
         guard let client else { return }
-        while let next = pendingSettings {
-            pendingSettings = nil
-            let revision = settingsRevision
+        busy = true
+        Task {
+            defer { busy = false }
             do {
-                try await client.setAppSettings(next)
+                try await work(client)
             } catch {
-                notice = describe(error)
-            }
-            if pendingSettings == nil, let actual = try? await client.appSettings(), revision == settingsRevision {
-                appSettings = actual
+                notice = error.localizedDescription
             }
         }
-    }
-
-    /// macOS reads an app's language at launch, so one saved by the page reaches the menu on the next start.
-    func storeAppSettings(_ settings: AppSettings) async throws {
-        let client = try await coreClient()
-        await settingsSaveTask?.value
-        try await client.setAppSettings(settings)
-        settingsRevision += 1
-        if settings.language != appSettings?.language { AppLanguage.store(settings.language) }
-        appSettings = (try? await client.appSettings()) ?? settings
-    }
-
-    private func refreshAppSettings() async {
-        guard settingsSaveTask == nil else { return }
-        let revision = settingsRevision
-        guard let client, let next = try? await client.appSettings() else { return }
-        let port = try? await client.mixedProxyPort()
-        guard revision == settingsRevision else { return }
-        appSettings = next
-        proxyPort = port
-    }
-
-    // MARK: Whitelist
-
-    func setWhitelistEnabled(_ enabled: Bool) {
-        attempt { try await $0.setWhitelistEnabled(enabled) }
-    }
-
-    // MARK: Visibility
-
-    func setMenuVisible(_ visible: Bool) {
-        guard menuVisible != visible else { return }
-        menuVisible = visible
-        if visible {
-            logger.notice("menu panel shown")
-            Task { await refreshGroups() }
-            if exitIpFetchedAt.map({ Date().timeIntervalSince($0) > 60 }) ?? true { refreshExitIp() }
-        }
-        updateTrafficTimer()
-    }
-
-    // MARK: Refresh
-
-    private func handle(_ change: Change) {
-        MainWindow.shared.emit("core-change", String(describing: change))
-        switch change {
-        case .status: Task { await refreshStatus() }
-        case .profiles: Task { await refreshProfiles() }
-        case .groups: Task { await refreshGroups() }
-        case .whitelist: Task { await refreshWhitelist() }
-        }
-    }
-
-    func refreshAll() async {
-        await refreshAppSettings()
-        await refreshStatus()
-        await refreshProfiles()
-        await refreshWhitelist()
-        await refreshGroups()
-    }
-
-    private func refreshStatus() async {
-        guard let client, let next = try? await client.status() else { return }
-        if status?.profileId != next.profileId { measuredDelays.removeAll() }
-        let changed = status.map { old in
-            Self.engineKey(old.engine) != Self.engineKey(next.engine) || old.mode != next.mode
-                || old.currentNode != next.currentNode || old.profileId != next.profileId
-        } ?? true
-        status = next
-        updateTrafficTimer()
-        proxyPort = try? await client.mixedProxyPort()
-        if changed {
-            refreshExitIp()
-            await refreshGroups()
-        }
-    }
-
-    private func withMeasuredDelays(_ source: ProxyGroup) -> ProxyGroup {
-        var group = source
-        group.nodes = group.nodes.map { source in
-            var node = source
-            node.delay = measuredDelays[node.name] ?? node.delay
-            return node
-        }
-        return group
-    }
-
-    private func refreshWhitelist() async {
-        guard let client, let next = try? await client.whitelist() else { return }
-        whitelist = next
-    }
-
-    private func refreshProfiles() async {
-        guard let client, let next = try? await client.profiles() else { return }
-        profiles = next
-    }
-
-    private func refreshGroups() async {
-        guard let client else { return }
-        groups = ((try? await client.groups()) ?? []).map(withMeasuredDelays)
-    }
-
-    private func refreshExitIp() {
-        guard let client else { return }
-        exitIpTask?.cancel()
-        exitIp = nil
-        exitIpTask = Task {
-            let ip = try? await client.exitIp()
-            guard !Task.isCancelled else { return }
-            exitIp = ip
-            exitIpFetchedAt = Date()
-        }
-    }
-
-    private func updateTrafficTimer() {
-        let wanted = isRunning && (showsMenuBarSpeed || menuVisible)
-        publishTraffic()
-        if wanted == (trafficTimer != nil) { return }
-        trafficGeneration += 1
-        trafficTimer?.invalidate()
-        trafficTimer = nil
-        guard wanted else {
-            traffic = nil
-            return
-        }
-        trafficTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-            Task { @MainActor in await AppModel.shared.pollTraffic() }
-        }
-    }
-
-    private func pollTraffic() async {
-        guard let client, trafficTimer != nil, !trafficPollInFlight else { return }
-        let generation = trafficGeneration
-        trafficPollInFlight = true
-        defer { trafficPollInFlight = false }
-        let next = try? await client.traffic()
-        guard trafficTimer != nil, generation == trafficGeneration else { return }
-        traffic = next
-        publishTraffic()
-    }
-
-    private func publishTraffic() {
-        let speed = isRunning && menuVisible ? traffic : nil
-        if menuTraffic.speed != speed { menuTraffic.speed = speed }
-        let icon = MenuBarIcon.image(speed: isRunning && showsMenuBarSpeed ? traffic : nil)
-        if menuTraffic.icon !== icon { menuTraffic.icon = icon }
-    }
-
-    private static func engineKey(_ state: EngineState) -> Int {
-        switch state {
-        case .stopped: return 0
-        case .starting: return 1
-        case .running: return 2
-        case .failed: return 3
-        }
-    }
-
-    /// The core wipes its data at the next start, so the app restarts straight away.
-    func clearData() async throws {
-        let client = try await coreClient()
-        try await client.clearData()
-        try? LaunchAtLogin.set(false)
-        if let domain = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: domain) }
-        AppLanguage.relaunch()
-    }
-
-    // MARK: Helpers
-
-    /// Engine and route changes: the connect controls stay disabled until the status has been re-read.
-    @discardableResult
-    private func command(_ body: @escaping @MainActor (CoreClient) async throws -> Void) -> Task<Void, Never>? {
-        guard let client else { return nil }
-        busyCount += 1
-        busy = true
-        return Task {
-            do { try await body(client) } catch { notice = describe(error) }
-            await refreshStatus()
-            busyCount -= 1
-            busy = busyCount > 0
-        }
-    }
-
-    /// `command` for the page: the menu's controls are held the same way, and the error is thrown instead of shown.
-    func engineCommand(_ body: @MainActor (CoreClient) async throws -> Void) async throws {
-        let client = try await coreClient()
-        busyCount += 1
-        busy = true
-        var failure: Error?
-        do { try await body(client) } catch { failure = error }
-        await refreshStatus()
-        busyCount -= 1
-        busy = busyCount > 0
-        if let failure { throw failure }
-    }
-
-    private func attempt(_ body: @escaping @MainActor (CoreClient) async throws -> Void) {
-        guard let client else { return }
-        Task {
-            do { try await body(client) } catch { notice = describe(error) }
-        }
-    }
-}
-
-struct MessageError: Error {
-    let message: String
-    init(_ message: String) { self.message = message }
-}
-
-/// Core errors are enums whose single payload is the user-facing message, whatever the case is called.
-func describe(_ error: Error) -> String {
-    if let message = Mirror(reflecting: error).children.first?.value as? String { return message }
-    return error.localizedDescription
-}
-
-func activateApp() {
-    if #available(macOS 14, *) {
-        NSApp.activate()
-    } else {
-        NSApp.activate(ignoringOtherApps: true)
     }
 }
