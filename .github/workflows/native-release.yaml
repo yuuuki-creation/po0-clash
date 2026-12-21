@@ -152,6 +152,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - uses: microsoft/setup-msbuild@v2
       - name: Build WinUI 3 + GoCore
         shell: pwsh
         env:

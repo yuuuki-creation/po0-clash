@@ -10,6 +10,15 @@ $Root = Split-Path -Parent (Split-Path -Parent $WinDir)
 $NativeDir = Join-Path $WinDir "native"
 $GoArch = if ($Arch -eq "ARM64") { "arm64" } else { "amd64" }
 $Rid = if ($Arch -eq "ARM64") { "win-arm64" } else { "win-x64" }
+$OutDir = Join-Path $WinDir "dist\$Rid"
+
+function Invoke-Checked {
+    param([scriptblock]$Cmd, [string]$Name)
+    & $Cmd
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Name failed with exit code $LASTEXITCODE"
+    }
+}
 
 New-Item -ItemType Directory -Force -Path $NativeDir | Out-Null
 
@@ -19,7 +28,7 @@ try {
     $env:CGO_ENABLED = "1"
     $env:GOOS = "windows"
     $env:GOARCH = $GoArch
-    go build -trimpath -buildmode=c-shared -o (Join-Path $NativeDir "po0core.dll") ./capi
+    Invoke-Checked { go build -trimpath -buildmode=c-shared -o (Join-Path $NativeDir "po0core.dll") ./capi } "go build po0core.dll"
 } finally {
     Pop-Location
 }
@@ -32,17 +41,36 @@ if (Test-Path (Join-Path $MihomoSrc "go.mod")) {
         $env:CGO_ENABLED = "0"
         $env:GOOS = "windows"
         $env:GOARCH = $GoArch
-        go build -trimpath -tags with_gvisor -o (Join-Path $NativeDir "mihomo.exe") .
+        Invoke-Checked { go build -trimpath -tags with_gvisor -o (Join-Path $NativeDir "mihomo.exe") . } "go build mihomo.exe"
     } finally {
         Pop-Location
     }
 }
 
-Write-Host "Publishing Po0Clash.WinUI ($Rid, $Configuration)..."
-dotnet publish (Join-Path $WinDir "Po0Clash.WinUI.csproj") `
-    -c $Configuration `
-    -r $Rid `
-    -p:Platform=$Arch `
-    -o (Join-Path $WinDir "dist\$Rid")
+$Proj = Join-Path $WinDir "Po0Clash.WinUI.csproj"
+Write-Host "Restoring Po0Clash.WinUI ($Rid)..."
+Invoke-Checked { dotnet restore $Proj -r $Rid -p:Platform=$Arch } "dotnet restore"
 
-Write-Host "Done: $(Join-Path $WinDir "dist\$Rid\po0-clash.exe")"
+Write-Host "Publishing Po0Clash.WinUI ($Rid, $Configuration)..."
+$MsBuild = Get-Command msbuild.exe -ErrorAction SilentlyContinue
+if ($MsBuild) {
+    Invoke-Checked {
+        & $MsBuild.Source $Proj `
+            /t:Publish `
+            /p:Configuration=$Configuration `
+            /p:Platform=$Arch `
+            /p:RuntimeIdentifier=$Rid `
+            /p:SelfContained=true `
+            /p:PublishDir="$OutDir\" `
+            /m
+    } "msbuild publish"
+} else {
+    Invoke-Checked {
+        dotnet publish $Proj -c $Configuration -r $Rid -p:Platform=$Arch -o $OutDir
+    } "dotnet publish"
+}
+
+if (-not (Test-Path (Join-Path $OutDir "po0-clash.exe"))) {
+    throw "Publish succeeded but po0-clash.exe was not found in $OutDir"
+}
+Write-Host "Done: $(Join-Path $OutDir 'po0-clash.exe')"
