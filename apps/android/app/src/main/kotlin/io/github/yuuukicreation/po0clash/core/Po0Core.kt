@@ -428,7 +428,7 @@ class Po0Core(options: CoreOptions) : AutoCloseable {
     }
     fun profileGroupsAndRules(id: String): ProfileParts {
         val o = callRaw("profileGroupsAndRules", JSONObject().put("id", id)) as? JSONObject ?: return ProfileParts()
-        val gs = o.optJSONArray("groups")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
+        val gs = o.optJSONArray("groups")?.let { a -> List(a.length()) { a.getString(it) }.joinToString("\n") } ?: o.optString("groups", "")
         val rs = o.optJSONArray("rules")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
         return ProfileParts(gs, rs)
     }

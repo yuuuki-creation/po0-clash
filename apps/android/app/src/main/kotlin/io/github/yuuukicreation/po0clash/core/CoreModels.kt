@@ -170,7 +170,7 @@ data class RuleMatch(
 )
 
 data class ProfileParts(
-    val groups: List<String> = emptyList(),
+    val groups: String = "",
     val rules: List<String> = emptyList(),
 )
 
