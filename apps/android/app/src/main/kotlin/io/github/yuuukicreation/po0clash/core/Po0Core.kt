@@ -426,7 +426,12 @@ class Po0Core(options: CoreOptions) : AutoCloseable {
     fun setProfileOverride(id: String, overrides: ProfileOverride) {
         callRaw("setProfileOverride", JSONObject().put("id", id).put("override", JSONObject().put("enabled", true)))
     }
-    fun profileGroupsAndRules(id: String): Pair<List<String>, List<String>> = emptyList<String>() to emptyList()
+    fun profileGroupsAndRules(id: String): ProfileParts {
+        val o = callRaw("profileGroupsAndRules", JSONObject().put("id", id)) as? JSONObject ?: return ProfileParts()
+        val gs = o.optJSONArray("groups")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
+        val rs = o.optJSONArray("rules")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
+        return ProfileParts(gs, rs)
+    }
     fun scripts(): List<Script> = emptyList()
     fun saveScript(script: Script): Script = script
     fun removeScript(id: String) { callRaw("removeScript", JSONObject().put("id", id)) }
@@ -449,7 +454,15 @@ class Po0Core(options: CoreOptions) : AutoCloseable {
         val o = callRaw("intranetIp") as? JSONObject ?: return null
         return IntranetIp(o.optString("ip"), o.optString("interface").ifEmpty { null })
     }
-    fun ipQuality(ip: String): IpQuality = IpQuality(ip)
+    fun trafficHistory(): List<Traffic> {
+        val arr = callRaw("trafficHistory") as? JSONArray ?: return emptyList()
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            Traffic(o.optLong("up", 0).toULong(), o.optLong("down", 0).toULong())
+        }
+    }
+    fun memory(): ULong = ((callRaw("memory") as? Number)?.toLong() ?: 0L).toULong()
+    fun ipQuality(ip: String, force: Boolean = false): IpQuality = IpQuality(ip)
     fun checkWebdav(dav: WebDav) {
         callRaw("checkWebdav", JSONObject().put("url", dav.url).put("user", dav.user).put("password", dav.password).put("fileName", dav.fileName))
     }

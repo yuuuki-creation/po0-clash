@@ -28,7 +28,7 @@ enum class AccessControlMode { REJECT_SELECTED, ACCEPT_SELECTED }
 enum class AppSort { UNSORTED, NAME, INSTALL_TIME }
 enum class ExitKind { CRASHED, STOPPED, OTHER }
 enum class LaunchRecovery { NORMAL, INTERRUPTED, CLEAR_PROFILE }
-enum class IpType { RESIDENTIAL, DATACENTER, MOBILE, UNKNOWN }
+enum class IpType { RESIDENTIAL, MOBILE, BUSINESS, HOSTING }
 
 sealed class EngineState {
     data object Stopped : EngineState()
@@ -58,7 +58,16 @@ data class Traffic(val up: ULong = 0u, val down: ULong = 0u)
 data class Release(val version: String, val url: String, val notes: String)
 data class ExitIp(val ip: String, val country: String? = null)
 data class IntranetIp(val ip: String, val `interface`: String? = null)
-data class IpQuality(val ip: String, val type: IpType = IpType.UNKNOWN, val country: String? = null, val asn: String? = null)
+data class IpQuality(
+    val ip: String,
+    val kind: IpType? = null,
+    val organization: String? = null,
+    val asn: UInt? = null,
+    val isProxy: Boolean = false,
+    val isVpn: Boolean = false,
+    val isTor: Boolean = false,
+    val isAbuser: Boolean = false,
+)
 data class Usage(val upload: ULong = 0u, val download: ULong = 0u, val total: ULong = 0u, val expire: Long? = null)
 
 data class Profile(
@@ -139,6 +148,13 @@ data class Provider(
     val usage: Usage? = null,
 )
 
+data class DnsAnswer(
+    val name: String,
+    val recordType: String,
+    val data: String,
+    val fakeIp: Boolean = false,
+)
+
 data class RuleMatch(
     val host: String,
     val destinationIp: String = "",
@@ -150,6 +166,12 @@ data class RuleMatch(
     val chains: List<String> = emptyList(),
     val mode: String = "rule",
     val matchFallback: Boolean = false,
+    val dnsAnswers: List<DnsAnswer>? = null,
+)
+
+data class ProfileParts(
+    val groups: List<String> = emptyList(),
+    val rules: List<String> = emptyList(),
 )
 
 data class GeoFile(val name: String, val size: ULong? = null, val modified: Long? = null)
@@ -245,9 +267,11 @@ data class AndroidVpnOptions(
 data class AccessControl(
     val enabled: Boolean = false,
     val mode: AccessControlMode = AccessControlMode.REJECT_SELECTED,
-    val packages: List<String> = emptyList(),
-    val showSystem: Boolean = false,
+    val accepted: List<String> = emptyList(),
+    val rejected: List<String> = emptyList(),
     val sort: AppSort = AppSort.UNSORTED,
+    val hideSystemApps: Boolean = true,
+    val hideOfflineApps: Boolean = true,
 )
 
 data class WebDav(val url: String = "", val user: String = "", val password: String = "", val fileName: String = "po0-clash-backup.zip")
@@ -255,14 +279,29 @@ data class WebDav(val url: String = "", val user: String = "", val password: Str
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val themeColor: UInt = 0xFF0064E0u,
+    val themeColors: List<UInt> = listOf(0xFF0064E0u, 0xFF24694Cu, 0xFF5856D6u, 0xFFAF52DEu, 0xFFFF2D55u, 0xFFFF9500u, 0xFF34C759u, 0xFF30B0C7u, 0xFF8E8E93u),
     val pureBlack: Boolean = false,
     val schemeVariant: SchemeVariant = SchemeVariant.FIDELITY,
+    val textScale: UShort? = null,
     val language: String? = null,
+    val launchAtLogin: Boolean = false,
+    val silentLaunch: Boolean = false,
     val autoConnect: Boolean = false,
-    val autoCheckUpdate: Boolean = true,
-    val disclaimerAccepted: Boolean = true,
+    val minimizeOnClose: Boolean = true,
+    val hideFromRecents: Boolean = false,
     val pageAnimation: Boolean = true,
     val showNavLabels: Boolean = true,
+    val captureLogs: Boolean = false,
+    val closeConnectionsOnSwitch: Boolean = true,
+    val onlyProxyTraffic: Boolean = false,
+    val notificationStopButton: Boolean = true,
+    val autoCheckUpdate: Boolean = true,
+    val checkCertificate: Boolean = true,
+    val traySpeed: Boolean = true,
+    val crashReports: Boolean = false,
+    val crashReportsAsked: Boolean = false,
+    val disclaimerAccepted: Boolean = true,
+    val developerMode: Boolean = false,
     val proxiesLayout: ProxiesLayout = ProxiesLayout.TABS,
     val proxiesSort: ProxiesSort = ProxiesSort.PROFILE,
     val proxiesDensity: ProxiesDensity = ProxiesDensity.STANDARD,
