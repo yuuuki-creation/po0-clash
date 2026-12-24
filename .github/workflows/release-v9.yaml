@@ -1,0 +1,186 @@
+name: Release v9 (Desktop + Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v9.0.0)'
+        required: true
+        type: string
+  push:
+    tags:
+      - 'v9.*'
+
+permissions:
+  contents: write
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+      native_tag: ${{ steps.resolve.outputs.native_tag }}
+    steps:
+      - id: resolve
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "native_tag=native-v${VERSION}" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            config: src-tauri/tauri.windows.conf.json
+          - os: macos-14
+            target: aarch64-apple-darwin
+            config: src-tauri/tauri.macos.conf.json
+          - os: macos-13
+            target: x86_64-apple-darwin
+            config: src-tauri/tauri.macos.conf.json
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare sidecar and resources
+        working-directory: desktop
+        run: pnpm prebuild --target ${{ matrix.target }}
+
+      - name: Build Tauri bundles and updater signatures
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --target ${{ matrix.target }} --config ${{ matrix.config }}
+
+      - name: Collect desktop artifacts
+        shell: bash
+        run: |
+          mkdir -p dist-desktop
+          find desktop/src-tauri/target/${{ matrix.target }}/release/bundle \
+            \( -name '*.exe' -o -name '*.exe.sig' -o -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.app.tar.gz.sig' \) \
+            -exec cp -v {} dist-desktop/ \;
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: dist-desktop/*
+
+  android:
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Android APKs
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi
+
+      - name: Stage APKs with self-updater names
+        shell: bash
+        run: |
+          VERSION="${{ needs.meta.outputs.version }}"
+          mkdir -p dist-android
+          cp mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist-android/po0-clash-${VERSION}-android-arm64.apk"
+          cp mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist-android/po0-clash-${VERSION}-android-armv7.apk"
+          cp mobile/build/app/outputs/flutter-apk/app-x86_64-release.apk "dist-android/po0-clash-${VERSION}-android-amd64.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: dist-android/*
+
+  publish:
+    needs: [meta, desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS for Android self-updater
+        shell: bash
+        run: |
+          VERSION="${{ needs.meta.outputs.version }}"
+          cd all-artifacts
+          sha256sum * > "po0-clash-${VERSION}-SHA256SUMS"
+
+      - name: Publish primary release (Latest — notifies 6.x and 9.x+)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VERSION="${{ needs.meta.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" all-artifacts/* --clobber
+            gh release edit "$TAG" --latest
+          else
+            gh release create "$TAG" all-artifacts/* \
+              --title "po0-clash ${VERSION}" \
+              --notes "Unified desktop (Clash Verge Rev base) + Android (FlClash base) release." \
+              --latest
+          fi
+
+      - name: Publish mirror native-v release (notifies 7.x-8.x native users)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NATIVE_TAG="${{ needs.meta.outputs.native_tag }}"
+          TAG="${{ needs.meta.outputs.tag }}"
+          VERSION="${{ needs.meta.outputs.version }}"
+          if gh release view "$NATIVE_TAG" >/dev/null 2>&1; then
+            gh release upload "$NATIVE_TAG" all-artifacts/* --clobber
+          else
+            gh release create "$NATIVE_TAG" all-artifacts/* \
+              --title "po0-clash ${VERSION}" \
+              --notes "Mirror release for 7.x-8.x in-app update detection. Same builds as ${TAG}." \
+              --latest=false
+          fi
+
+      - name: Update desktop Tauri silent updater manifest
+        working-directory: desktop
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          npm install --no-save @actions/github
+          node scripts/updater.mjs

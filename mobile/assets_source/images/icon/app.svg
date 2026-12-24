@@ -1,0 +1,115 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 240 240">
+  <title>FlClash</title>
+  <defs>
+    <path id="base" d="M83.48 3L156.52 3C179.69 3 191.28 3 203.75 6.94C217.37 11.9 228.1 22.63 233.06 36.25C237 48.72 237 60.31 237 83.48L237 156.52C237 179.69 237 191.28 233.06 203.75C228.1 217.37 217.37 228.1 203.75 233.06C191.28 237 179.69 237 156.52 237L83.48 237C60.31 237 48.72 237 36.25 233.06C22.63 228.1 11.9 217.37 6.94 203.75C3 191.28 3 179.69 3 156.52L3 83.48C3 60.31 3 48.72 6.94 36.25C11.9 22.63 22.63 11.9 36.25 6.94C48.72 3 60.31 3 83.48 3Z" />
+    <clipPath id="plate">
+      <use xlink:href="#base" />
+    </clipPath>
+    <mask id="mask" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+      <g transform="translate(120 120) scale(.76) translate(-120 -120)">
+        <g stroke="white" stroke-width="46.32" stroke-linecap="round">
+          <line x1="59.68" y1="100.95" x2="180.02" y2="31.47" />
+          <line x1="90.56" y1="154.43" x2="150.74" y2="119.69" />
+        </g>
+        <circle cx="121.44" cy="207.92" r="23.16" fill="white" />
+      </g>
+    </mask>
+    <g id="glyph" mask="url(#mask)">
+      <rect width="240" height="240" />
+    </g>
+    <linearGradient id="basecolor" x1="133.93" y1="6.66" x2="135.78" y2="246.11" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fffefd" stop-opacity="1" />
+      <stop offset="0.5" stop-color="#fdfcfc" stop-opacity="1" />
+      <stop offset="1" stop-color="#f7f7f9" stop-opacity="1" />
+    </linearGradient>
+    <radialGradient id="warm" cx="171.55" cy="38.92" r="123.49" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe9e6" stop-opacity="0.329" />
+      <stop offset="0.45" stop-color="#ffe9e6" stop-opacity="0.214" />
+      <stop offset="1" stop-color="#ffe9e6" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="cool" cx="211.41" cy="227.74" r="107.01" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#edf2ff" stop-opacity="0.251" />
+      <stop offset="0.45" stop-color="#edf2ff" stop-opacity="0.163" />
+      <stop offset="1" stop-color="#edf2ff" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="face" x1="71.19" y1="109.99" x2="204.72" y2="77.78" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f64c4b" stop-opacity="1" />
+      <stop offset="0.25" stop-color="#fd6158" stop-opacity="1" />
+      <stop offset="0.5" stop-color="#ff826b" stop-opacity="1" />
+      <stop offset="0.75" stop-color="#ffa883" stop-opacity="1" />
+      <stop offset="1" stop-color="#ffba8d" stop-opacity="1" />
+    </linearGradient>
+    <linearGradient id="relief1" x1="108.27" y1="46.15" x2="131.43" y2="86.27" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f9fff9" stop-opacity="0.125" />
+      <stop offset="0.686" stop-color="#f9fff9" stop-opacity="0" />
+      <stop offset="0.686" stop-color="#e12a38" stop-opacity="0" />
+      <stop offset="1" stop-color="#e12a38" stop-opacity="0.135" />
+    </linearGradient>
+    <linearGradient id="relief2" x1="109.07" y1="117" x2="132.23" y2="157.12" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f9fff9" stop-opacity="0.125" />
+      <stop offset="0.686" stop-color="#f9fff9" stop-opacity="0" />
+      <stop offset="0.686" stop-color="#e12a38" stop-opacity="0" />
+      <stop offset="1" stop-color="#e12a38" stop-opacity="0.135" />
+    </linearGradient>
+    <linearGradient id="relief3" x1="104.78" y1="191.83" x2="138.1" y2="224.01" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f9fff9" stop-opacity="0.195" />
+      <stop offset="0.493" stop-color="#f9fff9" stop-opacity="0" />
+      <stop offset="0.493" stop-color="#e12a38" stop-opacity="0" />
+      <stop offset="1" stop-color="#e12a38" stop-opacity="0.495" />
+    </linearGradient>
+    <g id="plate-fill">
+      <rect width="240" height="240" fill="url(#basecolor)" />
+      <rect width="240" height="240" fill="url(#cool)" />
+      <rect width="240" height="240" fill="url(#warm)" />
+    </g>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="30.46" />
+    </filter>
+    <filter id="drop" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3.72" />
+    </filter>
+    <filter id="inblur" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="0.91" />
+    </filter>
+    <mask id="innerlight" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+      <use xlink:href="#glyph" fill="white" />
+      <use xlink:href="#glyph" fill="black" transform="translate(0 0.209)" filter="url(#inblur)" />
+    </mask>
+    <filter id="rim" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology operator="dilate" radius="0.35" />
+      <feGaussianBlur stdDeviation="0.1" />
+    </filter>
+    <radialGradient id="rimfade" cx="95" cy="80" r="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.1" />
+    </radialGradient>
+    <mask id="toplight" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+      <use xlink:href="#glyph" fill="url(#rimfade)" filter="url(#rim)" />
+      <use xlink:href="#glyph" fill="black" transform="translate(0 0.6)" />
+      <use xlink:href="#glyph" fill="black" />
+    </mask>
+    <g id="body">
+      <use xlink:href="#glyph" fill="url(#face)" />
+      <g transform="translate(120 120) scale(.76) translate(-120 -120)" stroke-linecap="round">
+        <line x1="59.68" y1="100.95" x2="180.02" y2="31.47" stroke="url(#relief1)" stroke-width="46.32" />
+        <line x1="90.56" y1="154.43" x2="150.74" y2="119.69" stroke="url(#relief2)" stroke-width="46.32" />
+        <circle cx="121.44" cy="207.92" r="23.16" fill="url(#relief3)" />
+      </g>
+    </g>
+    <g id="halo">
+      <use xlink:href="#glyph" fill="#ffb29a" transform="translate(0 19.72)" filter="url(#glow)" opacity="0.217" />
+      <use xlink:href="#glyph" fill="#ff9789" transform="translate(0 4.28)" filter="url(#drop)" opacity="0.652" />
+    </g>
+    <g id="art">
+      <use xlink:href="#halo" />
+      <use xlink:href="#body" />
+      <rect width="240" height="240" fill="#ffffff" mask="url(#innerlight)" opacity="0.447" />
+      <rect width="240" height="240" fill="#ffffff" mask="url(#toplight)" opacity="0" />
+    </g>
+  </defs>
+  <g clip-path="url(#plate)">
+    <use xlink:href="#plate-fill" />
+    <use xlink:href="#art" />
+  </g>
+</svg>

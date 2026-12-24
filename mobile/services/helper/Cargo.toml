@@ -1,0 +1,49 @@
+[package]
+name = "helper"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+
+[[bin]]
+name = "helper"
+path = "src/main.rs"
+
+[dependencies]
+windows-service = { version = "0.7.0", optional = true }
+tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+anyhow = "1.0.93"
+bytes = "1"
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["http1", "server-graceful", "tokio"] }
+serde = { version = "1.0.215", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10.8"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_JobObjects",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+tokio = { version = "1.54.1", features = ["signal"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["io-util"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"

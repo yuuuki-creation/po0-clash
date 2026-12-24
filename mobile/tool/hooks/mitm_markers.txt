@@ -1,0 +1,21 @@
+# Authors and channels the headers of published third-party modules carry. No
+# tracked file or commit message may name one; commit_msg.sh and
+# test/lint/mitm_fixtures_test.dart read this list.
+fmz200
+chavyleung
+zirawell
+kokoryh
+luestr
+app2smile
+maasea
+keywos
+blackmatrix7
+ifflagged
+ddgksf2013
+lodepuly
+nanocat-me
+wool_scripts
+tg-channel
+tg-group
+可莉
+奶思

@@ -1,0 +1,21 @@
+proxies:
+  - name: "a"
+    type: "direct"
+proxy-groups:
+  - name: "g"
+    type: "select"
+    proxies:
+      - "a"
+      - "DIRECT"
+proxy-providers:
+  p:
+    type: "http"
+    url: "https://a.test/p.yaml"
+rule-providers:
+  r:
+    type: "http"
+    behavior: "domain"
+    url: "https://a.test/r"
+rules:
+  - "DOMAIN,a.test,g"
+  - "MATCH,DIRECT"

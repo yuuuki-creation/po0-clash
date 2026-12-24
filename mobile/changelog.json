@@ -1,0 +1,1546 @@
+{
+  "schemaVersion": 2,
+  "versions": [
+    {
+      "version": "0.9.7",
+      "tag": "v0.9.7",
+      "date": "2026-12-21",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "16ffb0a",
+              "scope": "profiles",
+              "text": "Override scripts see the subscription as downloaded; untrusted inbounds are removed after them"
+            },
+            {
+              "id": "559cca2",
+              "scope": "concord",
+              "text": "Profile previews list keys in the order they are applied, with rules last"
+            },
+            {
+              "id": "98b200b",
+              "scope": "theme",
+              "text": "The theme page shows the current font and style next to the preview"
+            },
+            {
+              "id": "1d506f1",
+              "scope": "tun",
+              "text": "When TUN authorization fails, the TUN switch keeps your saved choice and the color tray icon shows normal operation",
+              "merges": [
+                "4f39ff5"
+              ]
+            },
+            {
+              "id": "107e70b",
+              "scope": "android",
+              "text": "Set the Android VPN addresses yourself; addresses that overlap the fake-IP range are flagged"
+            },
+            {
+              "id": "9c1feef",
+              "scope": "concord",
+              "text": "macOS TUN no longer uses its own DNS address as a system upstream"
+            },
+            {
+              "id": "1bb2286",
+              "scope": "concord",
+              "text": "System hosts entries match names written with a trailing dot"
+            },
+            {
+              "id": "66b7bab",
+              "scope": "profiles",
+              "text": "A profile whose rule or mapped exit names a missing proxy is refused instead of silently falling back"
+            },
+            {
+              "id": "ed78bb8",
+              "scope": "profiles",
+              "text": "Choose a profile rule's target from the groups and proxies the profile has, inside the rule form",
+              "merges": [
+                "c6364f2"
+              ]
+            },
+            {
+              "id": "be46fcc",
+              "scope": "tools",
+              "text": "The Tools page groups its entries into core, MITM and settings, with the certificate in its own sheet"
+            },
+            {
+              "id": "8fbbe3a",
+              "scope": "refresh",
+              "text": "Pull down to update subscriptions or refresh the proxies page, with loading shapes and screen reader confirmation; open profile resources from the top bar",
+              "merges": [
+                "daf78a9",
+                "b05edc4",
+                "2b751aa"
+              ]
+            },
+            {
+              "id": "3346d4c",
+              "scope": "usage",
+              "text": "Usage bars and the proxy share ring animate between days, weeks and months, and keep their rhythm when switched midway",
+              "merges": [
+                "be88ed1",
+                "bf5610b"
+              ]
+            },
+            {
+              "id": "beb879f",
+              "scope": "profiles",
+              "text": "The core now builds, scripts and checks each profile"
+            },
+            {
+              "id": "059f633",
+              "scope": "icon",
+              "text": "Redrawn app icon with a whiter background, a new Android splash screen and coral launcher shortcuts; the default theme color matches the icon",
+              "merges": [
+                "3c28939",
+                "4ed521d"
+              ]
+            },
+            {
+              "id": "1f42f39",
+              "scope": "dashboard",
+              "text": "The dashboard exit flag turns over on a sphere when the exit country changes",
+              "merges": [
+                "e5e810b"
+              ]
+            },
+            {
+              "id": "e143ebd",
+              "scope": "tailscale",
+              "text": "Let devices on your tailnet reach TCP and UDP ports of this device that you list under Tailscale > Inbound ports",
+              "merges": [
+                "b08b55c"
+              ]
+            },
+            {
+              "id": "1036011",
+              "scope": "mitm",
+              "text": "Choose a MITM module's exits on the module's own page"
+            },
+            {
+              "id": "8582ae7",
+              "scope": "mitm",
+              "text": "The MITM module list shows why a module could not be read, and reads it again without turning it off and on",
+              "merges": [
+                "b3bab92"
+              ]
+            },
+            {
+              "id": "66ef66f",
+              "scope": "concord",
+              "text": "Smart groups avoid members that are intermittently slow"
+            },
+            {
+              "id": "53616ff",
+              "scope": "concord",
+              "text": "Tailscale nodes with a dialer-proxy send only control and DERP traffic through it"
+            },
+            {
+              "id": "180e3ed",
+              "scope": "concord",
+              "text": "Support TUN auto-redirect on desktop Linux, with devices skippable by MAC address",
+              "merges": [
+                "5ce242e"
+              ]
+            },
+            {
+              "id": "3f406e8",
+              "scope": "concord",
+              "text": "Update the embedded Tailscale to 1.106.3"
+            },
+            {
+              "id": "b614879",
+              "scope": "concord",
+              "text": "Support older v1 and v2 client certificates for OpenVPN nodes"
+            },
+            {
+              "id": "eef933b",
+              "scope": "concord",
+              "text": "Update the Firefox and Safari TLS fingerprints"
+            },
+            {
+              "id": "f277735",
+              "scope": "concord",
+              "text": "Report every wrongly typed key when a profile is read"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "8817fa5",
+              "scope": "tun",
+              "text": "Show why the system proxy could not be set"
+            },
+            {
+              "id": "4ef1b1e",
+              "scope": "mitm",
+              "text": "MITM module route exclusions now apply on Android"
+            },
+            {
+              "id": "38c1140",
+              "scope": "dns",
+              "text": "DNS overrides and modules replace the whole nameserver list, and an emptied nameserver override no longer breaks a profile",
+              "merges": [
+                "f3cf8dc",
+                "b2cac2f"
+              ]
+            },
+            {
+              "id": "023c271",
+              "scope": "ui",
+              "text": "Grouped pages and sheets share section containers and spacing, and sheets show loading at their top corner",
+              "merges": [
+                "26ac39c"
+              ]
+            },
+            {
+              "id": "3f78ffd",
+              "scope": "concord",
+              "text": "Fix some connections breaking after a network switch"
+            },
+            {
+              "id": "7bf3f29",
+              "scope": "concord",
+              "text": "Fix some subscription nodes failing to connect (ws REALITY, trojan over ws, ECH, SSH host keys)"
+            },
+            {
+              "id": "be1c092",
+              "scope": "concord",
+              "text": "When a profile fails to apply, connections are refused instead of going direct"
+            },
+            {
+              "id": "8456736",
+              "scope": "sheet",
+              "text": "Smoother sheet page changes while the keyboard closes"
+            },
+            {
+              "id": "d6236aa",
+              "scope": "concord",
+              "text": "Fix ECH nodes failing after the server rotates its keys; new keys are taken only from a server whose certificate matches the public name"
+            },
+            {
+              "id": "c982039",
+              "scope": "android",
+              "text": "Fix the Android VPN permission dialog lingering or leaving the quick settings tile unresponsive"
+            },
+            {
+              "id": "eebd621",
+              "scope": "network",
+              "text": "Connecting a split-tunnel VPN or another network adapter no longer drops open connections"
+            },
+            {
+              "id": "0431d73",
+              "scope": "profiles",
+              "text": "A custom profile no longer offers a proxy that is in none of its groups as an exit"
+            },
+            {
+              "id": "0e11fb8",
+              "scope": "ui",
+              "text": "Fix liquid glass menus flashing as they open and their outline vanishing as they close",
+              "merges": [
+                "6500181"
+              ]
+            },
+            {
+              "id": "c49d32f",
+              "scope": "update",
+              "text": "On Android TV, update prompts open with the Update or Download button selected"
+            },
+            {
+              "id": "49bab1c",
+              "scope": "tailscale",
+              "text": "Tailscale shows as suspended instead of connecting while on-demand rules suspend FlClash"
+            },
+            {
+              "id": "4324c74",
+              "scope": "profiles",
+              "text": "Subscription updates on Windows and Linux identify as FlClash again in the default User-Agent"
+            },
+            {
+              "id": "75e06da",
+              "scope": "concord",
+              "text": "Fix VLESS, VMess and Trojan nodes over gRPC or reused XHTTP staying unreachable for a while after a network change or wake from sleep"
+            },
+            {
+              "id": "6965358",
+              "scope": "concord",
+              "text": "Count a body a MITM script returns against the body buffer limit"
+            },
+            {
+              "id": "caae2ce",
+              "scope": "concord",
+              "text": "Refuse a broken MRS domain set while still loading sets an older mihomo wrote"
+            },
+            {
+              "id": "1fbdd84",
+              "scope": "concord",
+              "text": "Use default-nameserver only when the system DNS is the TUN's own"
+            },
+            {
+              "id": "3eb1568",
+              "scope": "concord",
+              "text": "Fix the TUN's link DNS not being restored on the interface it was set on"
+            },
+            {
+              "id": "de27f1e",
+              "scope": "concord",
+              "text": "Fix UDP relays holding resources after they are dropped"
+            },
+            {
+              "id": "b129c6e",
+              "scope": "concord",
+              "text": "Fix TUIC UDP traffic stalling when several senders wait for a full queue"
+            },
+            {
+              "id": "1eb8b2c",
+              "scope": "concord",
+              "text": "Fix AnyTLS connections stalling on an idle session that had already ended"
+            },
+            {
+              "id": "8ecb5c4",
+              "scope": "app",
+              "text": "Fix a crash, which also stopped the VPN, after the system switched between light and dark while the app was in the background"
+            },
+            {
+              "id": "d7b30a4",
+              "scope": "theme",
+              "text": "Remove the red theme preset that looked like the default color; anyone who picked it moves to the default"
+            },
+            {
+              "id": "9942714",
+              "scope": "macos",
+              "text": "The dark icon style has a dark background and matches the light one, without a white rim or pale halo",
+              "merges": [
+                "bb3ba92",
+                "4d24f68"
+              ]
+            },
+            {
+              "id": "f00ba23",
+              "scope": "dashboard",
+              "text": "The home profile card lines its stats up with the card edges and uses a shorter label for proxy groups"
+            },
+            {
+              "id": "37fee42",
+              "scope": "concord",
+              "text": "Fix Tailscale failing to load when two cores start at once"
+            },
+            {
+              "id": "880b746",
+              "scope": "concord",
+              "text": "Fix some rule regexes with character classes being rejected"
+            },
+            {
+              "id": "4865bec",
+              "scope": "concord",
+              "text": "Fix the Android VPN stopping or losing traffic after a temporary TUN read error"
+            },
+            {
+              "id": "9d30cfe",
+              "scope": "helper",
+              "text": "Fix TUN authorization failing on Windows after upgrading over an older version whose Helper service was left behind"
+            },
+            {
+              "id": "e95fa3b",
+              "scope": "android",
+              "text": "An in-app update asks for the permission to install apps first, and keeps the download if the install is cancelled"
+            },
+            {
+              "id": "41c03ce",
+              "scope": "linux",
+              "text": "If FlClash was pinned to the panel or favorites, pin it again after this update"
+            },
+            {
+              "id": "b1983d9",
+              "scope": "linux",
+              "text": "The app icon shows in the KDE Plasma overview on Wayland"
+            },
+            {
+              "id": "02daac7",
+              "scope": "tailscale",
+              "text": "Tailscale devices show the machine name set in the admin console instead of the OS hostname"
+            },
+            {
+              "id": "2aafd4b",
+              "scope": "rules",
+              "text": "Added rules no longer mark TAILSCALE as an invalid policy while Tailscale is on"
+            },
+            {
+              "id": "588a82e",
+              "scope": "android",
+              "text": "Show why the Android VPN stopped when its tunnel failed"
+            },
+            {
+              "id": "b584297",
+              "scope": "android",
+              "text": "Keep connections open when the Android network stays the same"
+            },
+            {
+              "id": "14a4a5b",
+              "scope": "focus",
+              "text": "Make the keyboard focus ring visible on primary-colored buttons"
+            },
+            {
+              "id": "f394f80",
+              "scope": "app",
+              "text": "Fix holding Escape closing a dialog and the editor's find bar together"
+            },
+            {
+              "id": "2755446",
+              "scope": "dashboard",
+              "text": "Fix keyboard focus landing on the flag badge after the dashboard's status messages close"
+            },
+            {
+              "id": "289548f",
+              "scope": "helper",
+              "text": "Fix LAN devices unable to reach the proxy port on Windows with the Helper service installed"
+            },
+            {
+              "id": "250ac34",
+              "scope": "network",
+              "text": "Fix all connections dropping every 30 seconds on Windows with Teredo enabled"
+            },
+            {
+              "id": "4b96085",
+              "scope": "helper",
+              "text": "Show TUN as off after its authorization fails, explain it on the Tailscale page, and ask again when TUN is turned back on",
+              "merges": [
+                "f3c0d26"
+              ]
+            },
+            {
+              "id": "303b5ff",
+              "scope": "profiles",
+              "text": "Save a subscription its script completes"
+            },
+            {
+              "id": "e2641f0",
+              "scope": "concord",
+              "text": "Fix the core on 32-bit ARM Android devices"
+            },
+            {
+              "id": "117c1bc",
+              "scope": "editor",
+              "text": "Fix Escape and typing in the input method being taken by the wrong page"
+            },
+            {
+              "id": "3556939",
+              "scope": "dashboard",
+              "text": "The dashboard status cards work with the keyboard and D-pad on every device"
+            },
+            {
+              "id": "f1192cd",
+              "scope": "core",
+              "text": "Startup failures show their reason on every platform"
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "6f229a2",
+              "scope": "concord",
+              "text": "Unchanged subscription resources are no longer downloaded again"
+            },
+            {
+              "id": "aa3ad92",
+              "scope": "probes",
+              "text": "Switching an unrelated proxy group no longer rechecks the outbound IP"
+            }
+          ]
+        }
+      ],
+      "omit": [
+        "dcda299",
+        "05abff3",
+        "435faa4",
+        "56666e7"
+      ]
+    },
+    {
+      "version": "0.9.6",
+      "tag": "v0.9.6",
+      "date": "2026-12-15",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "breaking",
+          "entries": [
+            {
+              "id": "5e1d1d5",
+              "scope": "core",
+              "text": "The Go core is gone. Profiles that use the relay group (use dialer-proxy instead), Shadowsocks ciphers only sing-shadowsocks2 has, or a smart group's LightGBM options load with a warning, and those items are skipped"
+            },
+            {
+              "id": "5e1d1d5",
+              "scope": "core",
+              "text": "External dashboards can no longer restart or upgrade the core: /restart and /upgrade are not served"
+            }
+          ]
+        },
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "5e1d1d5",
+              "scope": "core",
+              "text": "FlClash now runs on the Concord core, with smart groups, faster rule loading and a built-in Rust TUN stack on every platform"
+            },
+            {
+              "id": "503bd17",
+              "scope": "tailscale",
+              "text": "Join a tailnet from the app, see its status, and pick an upstream for each profile",
+              "merges": [
+                "8e74096"
+              ]
+            },
+            {
+              "id": "6542230",
+              "scope": "mitm",
+              "text": "Import Surge, Loon and Quantumult X modules to rewrite and script HTTPS traffic"
+            },
+            {
+              "id": "11a3170",
+              "scope": "requests",
+              "text": "Inspect each request's route and timeline, and filter captured traffic on desktop",
+              "merges": [
+                "6a35ac0"
+              ]
+            },
+            {
+              "id": "58bf395",
+              "scope": "usage",
+              "text": "Traffic statistics show totals and rank apps, domains and nodes by day, week or month, with the proxy share on a ring",
+              "merges": [
+                "2cc4f11"
+              ]
+            },
+            {
+              "id": "bf11949",
+              "scope": "proxies",
+              "text": "Search large proxy groups, and delay results appear as they arrive",
+              "merges": [
+                "8cd5c45"
+              ]
+            },
+            {
+              "id": "7e648b0",
+              "scope": "profiles",
+              "text": "Import editable configuration templates, and subscription updates no longer overwrite unsaved changes"
+            },
+            {
+              "id": "c7b2777",
+              "scope": "dashboard",
+              "text": "The dashboard shows outbound quality, memory history and a simpler traffic usage card",
+              "merges": [
+                "4cd3f6c",
+                "6abb849"
+              ]
+            },
+            {
+              "id": "0fd5a45",
+              "scope": "ui",
+              "text": "Refreshed navigation, icons, text selection and accessibility"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "474c59c",
+              "scope": "android",
+              "text": "The VPN starts and restarts in step with your settings and app selection"
+            },
+            {
+              "id": "e64db21",
+              "scope": "desktop",
+              "text": "The desktop service starts, stops and answers the tray more reliably"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.5",
+      "tag": "v0.9.5",
+      "date": "2026-11-26",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "1951468",
+              "scope": "about",
+              "text": "Icons and even spacing for the update settings on the About page"
+            },
+            {
+              "id": "0981835",
+              "scope": "window",
+              "text": "Pause live updates on desktop while the screen is asleep or locked"
+            },
+            {
+              "id": "73a0182",
+              "scope": "update",
+              "text": "Install macOS updates from inside the app"
+            },
+            {
+              "id": "94288d7",
+              "scope": "proxies",
+              "text": "Proxy groups unfold smoothly as one block"
+            },
+            {
+              "id": "a27fab5",
+              "scope": "connection",
+              "text": "Connection, request, DNS, outbound IP and log details use smaller text with more room"
+            },
+            {
+              "id": "83214b6",
+              "scope": "prism_ui",
+              "text": "List rows follow a smaller text size, as they already did a larger one"
+            },
+            {
+              "id": "219bc95",
+              "scope": "prism_ui",
+              "text": "The phone tab bar spaces five tabs and sets out icons and labels as iOS does",
+              "merges": [
+                "6df8325"
+              ]
+            },
+            {
+              "id": "7b97a68",
+              "scope": "about",
+              "text": "The automatic update check and the update channel moved from General settings to the About page"
+            },
+            {
+              "id": "0db670d",
+              "scope": "logs",
+              "text": "Filter logs from a button beside search"
+            },
+            {
+              "id": "ef7dc6e",
+              "scope": "logs",
+              "text": "Set the log level from the Logs page"
+            },
+            {
+              "id": "9c931f7",
+              "scope": "requests",
+              "text": "Connections become Requests: connections by minute with All, Active and Failed counts, conditions on app, exit, rule or protocol, a timeline for each connection, DNS queries, segments that keep their place, and new rows held under a desktop pointer",
+              "merges": [
+                "2d1126f",
+                "617223a",
+                "bf6c3c2"
+              ]
+            },
+            {
+              "id": "562e11f",
+              "scope": "update",
+              "text": "Choose between stable and prerelease updates in the settings; the prerelease check finds the newest release and names the installed prerelease",
+              "merges": [
+                "14e87f4"
+              ]
+            },
+            {
+              "id": "8fc8909",
+              "scope": "ui",
+              "text": "Lists and cards share one set of margins, so rows line up across pages"
+            },
+            {
+              "id": "0eb1e11",
+              "scope": "dashboard",
+              "text": "The dashboard's outbound mode card is titled Outbound, leaving its mode buttons more room"
+            },
+            {
+              "id": "79d5a59",
+              "scope": "ui",
+              "text": "Grouped lists match iOS 27: row heights, margins, corners and section spacing"
+            },
+            {
+              "id": "46522eb",
+              "scope": "logs",
+              "text": "On desktop, Logs moves from the sidebar into Tools"
+            },
+            {
+              "id": "888a1df",
+              "scope": "connections",
+              "text": "Connections on macOS, Windows and Linux show the icon of the app that made them"
+            },
+            {
+              "id": "f18f92e",
+              "scope": "navigation",
+              "text": "Requests sits right after Proxies in the desktop sidebar"
+            },
+            {
+              "id": "8736f48",
+              "scope": "connections",
+              "text": "Connections that failed to connect now show in the requests list, with the reason"
+            },
+            {
+              "id": "afe7136",
+              "scope": "update",
+              "text": "When an update has no file to download, the app opens the release page to download it by hand"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "0105a4f",
+              "scope": "proxies",
+              "text": "A rounder, larger delay test icon on proxy cards"
+            },
+            {
+              "id": "4abbd15",
+              "scope": "prism_ui",
+              "text": "Navigation bar tabs fit their titles, and a tap near a tab's edge selects it"
+            },
+            {
+              "id": "8682368",
+              "scope": "dashboard",
+              "text": "Live connections on the dashboard open on the active ones"
+            },
+            {
+              "id": "9b01010",
+              "scope": "rules",
+              "text": "The rule type picker and rule lists show rule types as profiles write them, such as DOMAIN-KEYWORD, and rule search finds a rule by that name",
+              "merges": [
+                "da96bd0"
+              ]
+            },
+            {
+              "id": "06643c3",
+              "scope": "core",
+              "text": "A stop whose answer is lost with the connection to the core no longer turns the proxy back on when the core comes back"
+            },
+            {
+              "id": "932826b",
+              "scope": "setup",
+              "text": "Restarting the core with TUN on no longer hangs when it has to ask for authorization again"
+            },
+            {
+              "id": "f95f0f1",
+              "scope": "core",
+              "text": "On desktop, a restart asked for while the core is still starting, such as after installing the helper, now restarts it, and the core can start again after a start whose local connection setup hung"
+            },
+            {
+              "id": "7a63bb4",
+              "scope": "core",
+              "text": "On Android, stopping while the core is still starting no longer leaves it running, and a start that failed while sending settings to the core no longer blocks the next start"
+            },
+            {
+              "id": "fee1b89",
+              "scope": "probes",
+              "text": "Recheck watched service failures with backoff",
+              "merges": [
+                "a588140"
+              ]
+            },
+            {
+              "id": "1a57072",
+              "scope": "probes",
+              "text": "Service checks recover automatically when a chain switches to a working front proxy"
+            },
+            {
+              "id": "fac7b07",
+              "scope": "setup",
+              "text": "Dashboard checks wait for startup to finish when you tap Start as the app opens"
+            },
+            {
+              "id": "18eaaea",
+              "scope": "l10n",
+              "text": "Shorter descriptions in network, DNS and general settings"
+            },
+            {
+              "id": "a47cac5",
+              "scope": "segmented-control",
+              "text": "Segmented controls follow the system's reduce motion setting"
+            },
+            {
+              "id": "d45da9d",
+              "scope": "connected-button",
+              "text": "Screen readers can now switch the dashboard's outbound mode"
+            },
+            {
+              "id": "21846fc",
+              "scope": "scaffold",
+              "text": "On wider phones the top bar buttons line up with the list cards below them"
+            },
+            {
+              "id": "e3b13e7",
+              "scope": "scaffold",
+              "text": "Opening search puts the cursor in its field even when something else on the page has the focus"
+            },
+            {
+              "id": "e3ebcf1",
+              "scope": "android",
+              "text": "App icons in access control and connections load from the cache instead of being redrawn every day"
+            },
+            {
+              "id": "30817b4",
+              "scope": "core",
+              "text": "On macOS, connections show the app that opened them again"
+            },
+            {
+              "id": "6611671",
+              "scope": "window",
+              "text": "A hidden window no longer takes the foreground from a full-screen game on Windows"
+            },
+            {
+              "id": "0ff56e5",
+              "scope": "linux",
+              "text": "The Linux window is no longer drawn shifted toward the bottom left on NVIDIA and other drivers without glBlitFramebuffer"
+            },
+            {
+              "id": "746f7b0",
+              "scope": "tray",
+              "text": "When the menu bar or tray icon cannot be shown, the log says why"
+            },
+            {
+              "id": "0d3a33f",
+              "scope": "macos",
+              "text": "Intel Macs render with Skia again, fixing the hang at launch on older GPUs"
+            },
+            {
+              "id": "b16e2db",
+              "scope": "dashboard",
+              "text": "Service checks show the address Claude and ChatGPT actually saw, not only the node's exit address"
+            },
+            {
+              "id": "80a86bc",
+              "scope": "core",
+              "text": "Gemini check no longer reports Hong Kong and Macau nodes as unsupported"
+            },
+            {
+              "id": "e7b017e",
+              "scope": "core",
+              "text": "macOS no longer collects defunct dscacheutil processes each time TUN is turned on or off"
+            },
+            {
+              "id": "80cc61b",
+              "scope": "config",
+              "text": "The default bypass list no longer skips the proxy for public 172.2* addresses, and the default fake-ip filter names Windows' real connectivity check hosts"
+            },
+            {
+              "id": "ce13953",
+              "scope": "ui",
+              "text": "Pages open and close again after the display sleeps or changes"
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "c5c7ef0",
+              "scope": "code_forge",
+              "text": "Large files open in the editor without a pause"
+            },
+            {
+              "id": "c8d1e9d",
+              "scope": "db",
+              "text": "Profiles with many rules, groups or proxies open and update without stalling the screen"
+            },
+            {
+              "id": "b2267cb",
+              "scope": "route",
+              "text": "Pages that load their data open at once with a spinner instead of pausing before they slide in"
+            },
+            {
+              "id": "7393ea4",
+              "scope": "android",
+              "text": "Use less battery on Android in the background"
+            },
+            {
+              "id": "8eb40a9",
+              "scope": "ui",
+              "text": "Open list editors and pages over others more smoothly"
+            },
+            {
+              "id": "edc6709",
+              "scope": "dashboard",
+              "text": "Smoother dashboard and tab switches, with one redraw a second while connected"
+            },
+            {
+              "id": "e21abb4",
+              "scope": "proxies",
+              "text": "Smoother proxy pages when switching groups, sorting and scrolling"
+            },
+            {
+              "id": "49df9ea",
+              "scope": "prism_ui",
+              "text": "Swiping back on phones drops fewer frames"
+            }
+          ]
+        }
+      ],
+      "omit": [
+        "9281e12",
+        "32e40e4",
+        "a8c4144"
+      ]
+    },
+    {
+      "version": "0.9.4",
+      "tag": "v0.9.4",
+      "date": "2026-11-19",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "a89b339",
+              "scope": "dashboard",
+              "text": "One status button gathers core, update and resource states, with counts, download progress and new card icons",
+              "merges": [
+                "c6d1b4d",
+                "aacc062"
+              ]
+            },
+            {
+              "id": "c8b34f2",
+              "scope": "rules",
+              "text": "Added rules can go to named custom exits; a profile's script and added rules run together and open from the extend page",
+              "merges": [
+                "79a6f91",
+                "e409406"
+              ]
+            },
+            {
+              "id": "7633c3c",
+              "scope": "proxy",
+              "text": "PAC mode for the desktop system proxy; new Windows installs bypass <local>; GTK apps on KDE Plasma follow the proxy",
+              "merges": [
+                "ea458b5"
+              ]
+            },
+            {
+              "id": "ca2693a",
+              "scope": "dns",
+              "text": "respect-rules, hosts and cache-algorithm in the DNS overrides; macOS system DNS through tun.dns-mode native",
+              "merges": [
+                "695bd9e"
+              ]
+            },
+            {
+              "id": "c85bf3a",
+              "scope": "logs",
+              "text": "Open a log on a phone to select and copy it"
+            },
+            {
+              "id": "1b2ea11",
+              "scope": "resources",
+              "text": "Geo resources update automatically by default"
+            },
+            {
+              "id": "848583d",
+              "scope": "desktop",
+              "text": "Impeller on Windows and Intel Macs; the Apple Silicon download no longer carries Intel code"
+            },
+            {
+              "id": "e57e5ac",
+              "text": "Update the core to mihomo v1.19.34, with editor completion for its new keys"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "8298573",
+              "scope": "core",
+              "text": "A start that fails or a lost Core says why; a mixed port of 0 is replaced; the mixed port opens without a profile",
+              "merges": [
+                "65de33a",
+                "153a04b",
+                "396f2b5",
+                "609dfc3",
+                "26747be"
+              ]
+            },
+            {
+              "id": "044f5b5",
+              "scope": "config",
+              "text": "Process rules match by default; picked override keys are written as set, empty included",
+              "merges": [
+                "e1669a6"
+              ]
+            },
+            {
+              "id": "b13cf52",
+              "scope": "android",
+              "text": "WireGuard, Hysteria2 and TUIC reconnect after a network change; core sockets opened before the VPN are protected",
+              "merges": [
+                "43a7af8"
+              ]
+            },
+            {
+              "id": "408aaa9",
+              "scope": "dashboard",
+              "text": "Service and exit IP checks no longer fail while the proxy starts, stops or changes network"
+            },
+            {
+              "id": "47824d4",
+              "scope": "core",
+              "text": "HTTPUpgrade share links no longer import as WebSocket"
+            },
+            {
+              "id": "5c5964f",
+              "scope": "connections",
+              "text": "App icons show whenever the app is known and keep their place while loading",
+              "merges": [
+                "474920c"
+              ]
+            },
+            {
+              "id": "c620dc9",
+              "scope": "desktop",
+              "text": "macOS tray windows stay on the current Space; windows use the target display's scale; AppImage without a bundled libstdc++; cleaner deb removal; the Windows installer only stops its own processes",
+              "merges": [
+                "fad47df",
+                "39a54ac",
+                "99bc411",
+                "fc3e8bb"
+              ]
+            },
+            {
+              "id": "b08bcd9",
+              "scope": "ui",
+              "text": "Pages open at the top and on the selected profile; sheets open from sheets as pages; the editor shows its spinner and grows its sheet; calmer success and warning colors; remote icons hold their size",
+              "merges": [
+                "1a0ab61",
+                "e750293",
+                "49becb3",
+                "fa5663f",
+                "e56d779",
+                "cafc288",
+                "4f4bff8",
+                "6be6fde",
+                "0fdd955",
+                "f124cf6",
+                "c1c9332"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "19fb1b0",
+              "scope": "connections",
+              "text": "Connections rank and sort off the UI thread; proxy and group icons use less memory",
+              "merges": [
+                "df8b684"
+              ]
+            }
+          ]
+        }
+      ],
+      "omit": [
+        "f3df1b6",
+        "016dc8b",
+        "7140e37",
+        "7801976",
+        "f29013b",
+        "f1623e1",
+        "0a55a31",
+        "2d31f10",
+        "3d05b37",
+        "96b405f",
+        "57b9b6c",
+        "a0eda19",
+        "036f462",
+        "3ddcdf6",
+        "5766b05",
+        "2f3a2ca",
+        "fe7ef13",
+        "bc1ac73",
+        "bc58d86"
+      ]
+    },
+    {
+      "version": "0.9.3",
+      "tag": "v0.9.3",
+      "date": "2026-11-04",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "52b975f",
+              "scope": "connections",
+              "text": "Merged requests and connections; quick edit lists"
+            },
+            {
+              "id": "bb47f2c",
+              "scope": "ui",
+              "text": "iOS 27 transitions, press and text selection; smoother pages"
+            },
+            {
+              "id": "b8f84b3",
+              "scope": "update",
+              "text": "Download and install updates in the app"
+            },
+            {
+              "id": "2a5a42c",
+              "scope": "core",
+              "text": "One delay test timeout; VPN crash and startup fixes"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "7d5db7e",
+              "scope": "core",
+              "text": "Auto-select leaves an unusable first node at once"
+            },
+            {
+              "id": "63aaf6d",
+              "scope": "access",
+              "text": "Keep selections a filter hides"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.2",
+      "tag": "v0.9.2",
+      "date": "2026-10-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "e8aac17",
+              "scope": "access",
+              "text": "Access control state shown in a bar at the bottom"
+            },
+            {
+              "id": "5d6552d",
+              "scope": "config",
+              "text": "Optional general overrides; settings apply sooner"
+            },
+            {
+              "id": "8176cce",
+              "scope": "dashboard",
+              "text": "IP quality cached for 3 days; simpler Android dashboard"
+            },
+            {
+              "id": "0817c3b",
+              "text": "Update the core to mihomo v1.19.33"
+            },
+            {
+              "id": "bbfafde",
+              "scope": "tray",
+              "text": "Colored tray status icons; monochrome option on macOS"
+            },
+            {
+              "id": "6928521",
+              "scope": "desktop",
+              "text": "Sidebar blur; Windows fixes; keeps system proxies FlClash didn't set"
+            },
+            {
+              "id": "eaaf3e3",
+              "scope": "profiles",
+              "text": "Profile QR codes, phone-to-TV links, more proxy fields"
+            },
+            {
+              "id": "0f9f89c",
+              "scope": "proxies",
+              "text": "Add proxies to local proxies; adjustable delay test timeout"
+            },
+            {
+              "id": "a4fc067",
+              "scope": "theme",
+              "text": "Higher-contrast dark mode and a refreshed app icon"
+            },
+            {
+              "id": "0d98a9d",
+              "scope": "ui",
+              "text": "iOS-style docked search and menus; bar buttons lift on hover"
+            },
+            {
+              "id": "ae902ed",
+              "scope": "ui",
+              "text": "iOS-style switches, stretchy sheets, menus and long-press reordering"
+            },
+            {
+              "id": "4837fb3",
+              "scope": "ui",
+              "text": "Pages scroll under the Android navigation bar"
+            },
+            {
+              "id": "09e7e56",
+              "scope": "core",
+              "text": "Clear the DNS cache by hand or on network change"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "99b3381",
+              "scope": "android",
+              "text": "Opening the app no longer reloads a running VPN"
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "7035edd",
+              "scope": "editor",
+              "text": "Smoother editor for large files and in sheets"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.1",
+      "tag": "v0.9.1",
+      "date": "2026-10-17",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "breaking",
+          "entries": [
+            {
+              "id": "cb08088",
+              "scope": "network",
+              "text": "Desktop TUN keys follow the profile unless picked; changed values carry over"
+            }
+          ]
+        },
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "f43755c",
+              "scope": "l10n",
+              "text": "French, Spanish and Korean translations"
+            },
+            {
+              "id": "bc72bba",
+              "scope": "android",
+              "text": "No more Firebase analytics or crash reporting"
+            },
+            {
+              "id": "cb08088",
+              "scope": "network",
+              "text": "Per-key desktop TUN settings; system proxy and tray fixes"
+            },
+            {
+              "id": "5eafd7a",
+              "scope": "theme",
+              "text": "Redesigned theme colors and color styles"
+            },
+            {
+              "id": "9bd258f",
+              "scope": "dashboard",
+              "text": "A redesigned dashboard around the current exit"
+            },
+            {
+              "id": "0bac500",
+              "scope": "profiles",
+              "text": "Profile-detail resources and include-all in custom groups"
+            },
+            {
+              "id": "2ea52fd",
+              "scope": "proxies",
+              "text": "Proxy groups as cards, group tabs as chips"
+            },
+            {
+              "id": "da6fb0a",
+              "scope": "views",
+              "text": "Sortable tables for connections, requests and DNS"
+            },
+            {
+              "id": "7c9627f",
+              "scope": "ui",
+              "text": "Optional two-tier Liquid Glass and slide-to-pick menus"
+            },
+            {
+              "id": "9bd2286",
+              "scope": "ui",
+              "text": "iOS-style surfaces, alerts and sheets; clearer TV focus"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "5607f70",
+              "scope": "ui",
+              "text": "Fix pasting and Chinese input in text fields"
+            },
+            {
+              "id": "5984c16",
+              "scope": "core",
+              "text": "Large profiles no longer crash; downloads trust core CAs"
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "2201c19",
+              "scope": "android",
+              "text": "Smoother Android UI while the proxy is busy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "tag": "v0.9.0",
+      "date": "2026-10-14",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "breaking",
+          "entries": [
+            {
+              "id": "491fae1",
+              "scope": "views",
+              "text": "DNS and NTP override toggles are removed; picked keys apply to every profile"
+            },
+            {
+              "id": "1677024",
+              "scope": "database",
+              "text": "Custom overwrites are removed; rebuild them as custom profiles"
+            }
+          ]
+        },
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "491fae1",
+              "scope": "views",
+              "text": "Per-key DNS, NTP, sniffer and TUN settings"
+            },
+            {
+              "id": "3abda78",
+              "scope": "profiles",
+              "text": "Custom profiles"
+            },
+            {
+              "id": "8c43053",
+              "scope": "ui",
+              "text": "Stacked sheets, context menus and a sort mode"
+            },
+            {
+              "id": "532ebf0",
+              "scope": "providers",
+              "text": "DNS, Hosts and ports apply without a restart"
+            },
+            {
+              "id": "d3fa225",
+              "scope": "android",
+              "text": "Launcher shortcuts and one-step on-demand access"
+            },
+            {
+              "id": "2fa2f7f",
+              "scope": "core",
+              "text": "Share link import and mrs rule sets"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "1677024",
+              "scope": "database",
+              "text": "Unreadable settings no longer block startup or restores"
+            },
+            {
+              "id": "94a25f4",
+              "scope": "desktop",
+              "text": "Windows and Linux desktop fixes"
+            },
+            {
+              "id": "d780cb8",
+              "scope": "core,helper",
+              "text": "The elevated Core only answers its owner"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.8.99",
+      "tag": "v0.8.99",
+      "date": "2026-10-03",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "e131675",
+              "scope": "editor",
+              "text": "Editor word wrap and snippets"
+            },
+            {
+              "id": "e62afb7",
+              "scope": "dashboard",
+              "text": "More dashboard cards"
+            },
+            {
+              "id": "8378c70",
+              "scope": "views",
+              "text": "Hide timed-out nodes and search every list"
+            },
+            {
+              "id": "841d603",
+              "scope": "ui",
+              "text": "Sidebar, floating dock and drag to go back"
+            },
+            {
+              "id": "ee6a497",
+              "scope": "ui",
+              "text": "New app glyphs, empty states and theme page"
+            },
+            {
+              "id": "46fb7fe",
+              "scope": "overwrite",
+              "text": "Invalid override warnings and rule presets"
+            },
+            {
+              "id": "a390a42",
+              "scope": "config",
+              "text": "DNS query log and per-key DNS/NTP overrides"
+            },
+            {
+              "id": "8068e68",
+              "scope": "core",
+              "text": "Proxied service checks and outbound IP risk"
+            },
+            {
+              "id": "1e97716",
+              "scope": "platform",
+              "text": "Tray hotkeys, node delays and a delay test"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "ff23f30",
+              "scope": "core",
+              "text": "A changed resource link is now used by the next sync and by auto update"
+            },
+            {
+              "id": "e55f6d1",
+              "scope": "core",
+              "text": "DNS lookups no longer fail on networks that report no DNS servers"
+            },
+            {
+              "id": "786a6ab",
+              "scope": "proxies",
+              "text": "Smaller icons in icon-only group headers"
+            },
+            {
+              "id": "1e9955d",
+              "scope": "core,android",
+              "text": "Push notifications reconnect in Doze"
+            },
+            {
+              "id": "bee8f24",
+              "scope": "backup,database",
+              "text": "Restores never apply halfway"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.8.98",
+      "tag": "v0.8.98",
+      "date": "2026-09-14",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "c5bf5bd",
+              "scope": "resources",
+              "text": "Refresh the geo file size and time after an update finishes"
+            },
+            {
+              "id": "60f371a",
+              "scope": "core",
+              "text": "Keep the core running while Windows sleeps with the app suspended"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.8.97",
+      "tag": "v0.8.97",
+      "date": "2026-09-10",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "26cfbaf",
+              "scope": "ui",
+              "text": "Rework the app UI and refresh the localization"
+            },
+            {
+              "id": "aaf934c",
+              "scope": "app",
+              "text": "Rework the app layer and window handling, and add proxy authentication"
+            },
+            {
+              "id": "c0fcbc0",
+              "scope": "desktop",
+              "text": "Rework the desktop runners, packaging, and native build"
+            },
+            {
+              "id": "ae29f38",
+              "scope": "android",
+              "text": "Rework the Android VPN service and lifecycle handling"
+            },
+            {
+              "id": "adf715f",
+              "scope": "plugins",
+              "text": "Rework the desktop plugins and add the Helper service and Rust bridge"
+            },
+            {
+              "id": "c6eaa0a",
+              "scope": "core",
+              "text": "Rework the core IPC and process lifecycle"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

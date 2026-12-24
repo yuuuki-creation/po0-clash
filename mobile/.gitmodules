@@ -1,0 +1,8 @@
+[submodule "plugins/prism_ui"]
+	path = plugins/prism_ui
+	url = git@github.com:chen08209/prism_ui.git
+	branch = main
+[submodule "concord"]
+	path = concord
+	url = git@github.com:concord-net/concord.git
+	branch = main

@@ -1,0 +1,387 @@
+compose:
+  source:
+    path: "source/profile.yaml"
+  patch:
+    - op: "replace"
+      path: "/interface-name"
+      value: "en9"
+    - op: "replace"
+      path: "/unified-delay"
+      value: false
+    - op: "replace"
+      path: "/tcp-concurrent"
+      value: false
+    - op: "replace"
+      path: "/ipv6"
+      value: true
+    - op: "replace"
+      path: "/log-level"
+      value: "debug"
+    - op: "replace"
+      path: "/keep-alive-interval"
+      value: 20
+    - op: "replace"
+      path: "/keep-alive-idle"
+      value: 25
+    - op: "replace"
+      path: "/disable-keep-alive"
+      value: true
+    - op: "replace"
+      path: "/routing-mark"
+      value: 6666
+    - op: "replace"
+      path: "/mixed-port"
+      value: 7899
+    - op: "replace"
+      path: "/port"
+      value: 7892
+    - op: "replace"
+      path: "/socks-port"
+      value: 7891
+    - op: "replace"
+      path: "/redir-port"
+      value: 7893
+    - op: "replace"
+      path: "/tproxy-port"
+      value: 7894
+    - op: "replace"
+      path: "/allow-lan"
+      value: true
+    - op: "replace"
+      path: "/authentication"
+      value:
+        - "user:pass"
+    - op: "replace"
+      path: "/skip-auth-prefixes"
+      value: []
+    - op: "replace"
+      path: "/find-process-mode"
+      value: "always"
+    - op: "replace"
+      path: "/mode"
+      value: "global"
+    - op: "replace"
+      path: "/geo-auto-update"
+      value: true
+    - op: "replace"
+      path: "/geo-update-interval"
+      value: 48
+    - op: "replace"
+      path: "/tun/dns-hijack"
+      value:
+        - "any:53"
+    - op: "replace"
+      path: "/tun/mtu"
+      value: 1400
+    - op: "replace"
+      path: "/tun/congestion-controller"
+      value: "reno"
+    - op: "replace"
+      path: "/tun/strict-route"
+      value: true
+    - op: "replace"
+      path: "/tun/route-address"
+      value:
+        - "10.0.0.0/8"
+    - op: "replace"
+      path: "/tun/route-exclude-address"
+      value:
+        - "10.1.0.0/16"
+    - op: "replace"
+      path: "/tun/dns-hijack"
+      value:
+        - "any:53"
+        - "tcp://any:53"
+    - op: "replace"
+      path: "/tun/udp-timeout"
+      value: 60
+    - op: "replace"
+      path: "/tun/disable-icmp-forwarding"
+      value: true
+    - op: "replace"
+      path: "/tun/include-interface"
+      value:
+        - "eth1"
+    - op: "replace"
+      path: "/tun/exclude-interface"
+      value:
+        - "docker0"
+    - op: "replace"
+      path: "/tun/include-uid"
+      value:
+        - 1000
+    - op: "replace"
+      path: "/tun/exclude-uid"
+      value:
+        - 1001
+    - op: "replace"
+      path: "/tun/exclude-src-port"
+      value:
+        - 5000
+    - op: "replace"
+      path: "/tun/exclude-dst-port"
+      value:
+        - 5001
+    - op: "replace"
+      path: "/tun/enable"
+      value: true
+    - op: "replace"
+      path: "/tun/device"
+      value: "utun9"
+    - op: "replace"
+      path: "/tun/auto-route"
+      value: true
+    - op: "replace"
+      path: "/tun/auto-detect-interface"
+      value: true
+    - op: "append"
+      path: "/tun/route-exclude-address"
+      value:
+        - "0.0.0.0/8"
+        - "10.0.0.0/8"
+        - "127.0.0.0/8"
+        - "169.254.0.0/16"
+        - "172.16.0.0/12"
+        - "192.168.0.0/16"
+        - "224.0.0.0/4"
+        - "255.255.255.255/32"
+        - "fc00::/7"
+        - "fe80::/10"
+        - "ff00::/8"
+    - op: "replace"
+      path: "/sniffer/enable"
+      value: true
+    - op: "replace"
+      path: "/sniffer/override-destination"
+      value: true
+    - op: "replace"
+      path: "/sniffer/force-dns-mapping"
+      value: true
+    - op: "replace"
+      path: "/sniffer/parse-pure-ip"
+      value: true
+    - op: "replace"
+      path: "/sniffer/force-domain"
+      value:
+        - "+.a.test"
+    - op: "replace"
+      path: "/sniffer/skip-domain"
+      value: []
+    - op: "replace"
+      path: "/sniffer/skip-src-address"
+      value: []
+    - op: "replace"
+      path: "/sniffer/skip-dst-address"
+      value: []
+    - op: "replace"
+      path: "/sniffer/sniff/HTTP"
+      value:
+        ports: []
+    - op: "replace"
+      path: "/sniffer/sniff/TLS"
+      value:
+        ports: []
+    - op: "replace"
+      path: "/sniffer/sniff/QUIC"
+      value:
+        ports: []
+    - op: "replace"
+      path: "/mitm"
+      value:
+        enable: true
+        skip-server-cert-verify: false
+        auto-quic-block: true
+        h2: true
+        hostname:
+          - "a.test"
+        url-rewrite: []
+        header-rewrite: []
+        body-rewrite: []
+        map-local: []
+        request-body-mock: []
+        client-source-address: []
+        skip-server-cert-verify-hostname: []
+        script: []
+        decrypt-tls: false
+        ca-fingerprint: ""
+        modules: []
+        module-language: "en-US"
+    - op: "replace"
+      path: "/profile/store-selected"
+      value: false
+    - op: "replace"
+      path: "/geox-url"
+      value:
+        mmdb: "https://a.test/geoip.metadb"
+        asn: "https://a.test/asn.mmdb"
+        geosite: "https://a.test/geosite.dat"
+    - op: "replace"
+      path: "/global-ua"
+      value: "sample/1.0"
+    - op: "merge"
+      path: "/hosts"
+      value:
+        a.test: "10.0.0.1"
+    - op: "replace"
+      path: "/dns"
+      value:
+        enable: true
+        enhanced-mode: "fake-ip"
+        fake-ip-range: "28.0.0.0/8"
+        fake-ip-filter:
+          - "+.stun.*.*"
+          - "+.stun.*.*.*"
+          - "+.stun.*.*.*.*"
+          - "+.stun.*.*.*.*.*"
+          - "lens.l.google.com"
+          - "*.n.n.srv.nintendo.net"
+          - "+.stun.playstation.net"
+          - "xbox.*.*.microsoft.com"
+          - "*.*.xboxlive.com"
+          - "*.msftncsi.com"
+          - "*.msftconnecttest.com"
+          - "*.mcdn.bilivideo.cn"
+          - "WORKGROUP"
+        nameserver:
+          - "223.5.5.5"
+          - "119.29.29.29"
+          - "8.8.4.4"
+          - "1.0.0.1"
+          - "system://"
+      if:
+        path: "/dns/enable"
+        is-not: true
+    - op: "replace"
+      path: "/dns/enable"
+      value: true
+    - op: "replace"
+      path: "/dns/listen"
+      value: "127.0.0.1:1053"
+    - op: "replace"
+      path: "/dns/listen-routing-mark"
+      value: 0
+    - op: "replace"
+      path: "/dns/use-hosts"
+      value: true
+    - op: "replace"
+      path: "/dns/use-system-hosts"
+      value: true
+    - op: "replace"
+      path: "/dns/ipv6"
+      value: true
+    - op: "replace"
+      path: "/dns/ipv6-timeout"
+      value: 100
+    - op: "replace"
+      path: "/dns/respect-rules"
+      value: true
+    - op: "replace"
+      path: "/dns/prefer-h3"
+      value: true
+    - op: "replace"
+      path: "/dns/cache-algorithm"
+      value: "lru"
+    - op: "replace"
+      path: "/dns/cache-max-size"
+      value: 4096
+    - op: "replace"
+      path: "/dns/enhanced-mode"
+      value: "redir-host"
+    - op: "replace"
+      path: "/dns/fake-ip-range"
+      value: "198.18.0.1/16"
+    - op: "replace"
+      path: "/dns/fake-ip-range6"
+      value: ""
+    - op: "replace"
+      path: "/dns/fake-ip-filter"
+      value:
+        - "+.lan"
+    - op: "replace"
+      path: "/dns/fake-ip-filter-mode"
+      value: "blacklist"
+    - op: "replace"
+      path: "/dns/fake-ip-ttl"
+      value: 1
+    - op: "replace"
+      path: "/dns/default-nameserver"
+      value:
+        - "9.9.9.9"
+    - op: "replace"
+      path: "/dns/nameserver-policy"
+      value: {}
+    - op: "replace"
+      path: "/dns/nameserver"
+      value:
+        - "https://1.1.1.1/dns-query"
+    - op: "replace"
+      path: "/dns/fallback"
+      value:
+        - "8.8.4.4"
+    - op: "replace"
+      path: "/dns/fallback-lazy-query"
+      value: false
+    - op: "replace"
+      path: "/dns/proxy-server-nameserver"
+      value:
+        - "8.8.8.8"
+    - op: "replace"
+      path: "/dns/proxy-server-nameserver-policy"
+      value: {}
+    - op: "replace"
+      path: "/dns/direct-nameserver"
+      value:
+        - "223.5.5.5"
+    - op: "replace"
+      path: "/dns/direct-nameserver-follow-policy"
+      value: false
+    - op: "replace"
+      path: "/dns/fallback-filter/geoip"
+      value: false
+    - op: "replace"
+      path: "/dns/fallback-filter/geoip-code"
+      value: ""
+    - op: "replace"
+      path: "/dns/fallback-filter/geosite"
+      value: []
+    - op: "replace"
+      path: "/dns/fallback-filter/ipcidr"
+      value: []
+    - op: "replace"
+      path: "/dns/fallback-filter/domain"
+      value: []
+    - op: "append"
+      path: "/dns/nameserver"
+      value:
+        - "system://"
+      if:
+        path: "/dns/enable"
+        is: true
+    - op: "replace"
+      path: "/ntp/enable"
+      value: true
+    - op: "replace"
+      path: "/ntp/server"
+      value: "ntp.a.test"
+    - op: "replace"
+      path: "/ntp/port"
+      value: 123
+    - op: "replace"
+      path: "/ntp/interval"
+      value: 30
+    - op: "replace"
+      path: "/ntp/dialer-proxy"
+      value: ""
+    - op: "replace"
+      path: "/ntp/write-to-system"
+      value: true
+    - op: "replace"
+      path: "/mesh"
+      value:
+        tailscale:
+          enable: true
+          accept-routes: false
+          ephemeral: false
+          exit-node-allow-lan-access: false
+          hostname: "device"
+          dialer-proxy: "g"

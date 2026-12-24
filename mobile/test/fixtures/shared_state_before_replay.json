@@ -1,0 +1,33 @@
+{
+  "setupParams": {
+    "selection": {"GLOBAL": "Proxy", "Proxy": "HK"},
+    "options": {"testUrl": "https://www.gstatic.com/generate_204", "skipCertVerify": false, "delayTestTimeout": 5000, "mitmCapture": false},
+    "tailscaleInbound": {"tcp": [41641], "udp": []},
+    "host": {
+      "externalController": "127.0.0.1:9090",
+      "secret": "old-secret",
+      "externalControllerCors": {"allowOrigins": ["*"], "allowPrivateNetwork": true},
+      "hostCredential": "old:login"
+    }
+  },
+  "vpnOptions": {
+    "enable": true,
+    "port": 7890,
+    "ipv6": false,
+    "dnsHijacking": false,
+    "accessControlProps": {"enable": false, "mode": "rejectSelected", "acceptList": [], "rejectList": [], "sort": "none", "isFilterSystemApp": true, "isFilterNonInternetApp": true},
+    "allowBypass": true,
+    "systemProxy": true,
+    "bypassDomain": [],
+    "routes": ["0.0.0.0/0", "::/0"],
+    "mtu": 0,
+    "congestionController": ""
+  },
+  "stopTip": "Stopping VPN...",
+  "startTip": "Starting VPN...",
+  "currentProfileName": "Work",
+  "stopText": "Stop",
+  "onlyStatisticsProxy": false,
+  "showStopAction": true,
+  "mitm": false
+}

@@ -1,0 +1,75 @@
+name: CI v9 Verification (Desktop + Android)
+
+on:
+  push:
+    branches:
+      - v9
+  workflow_dispatch:
+
+jobs:
+  desktop-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - name: Install and typecheck desktop frontend
+        working-directory: desktop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run web:build
+
+  desktop-rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-14
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Prepare desktop assets and check Rust
+        working-directory: desktop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm prebuild --target ${{ matrix.target }}
+          cargo check --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }}
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Analyze and build Android APK
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter build apk --release --target-platform android-arm64

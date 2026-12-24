@@ -1,0 +1,1 @@
+{"options":{"enable":true,"port":7890,"ipv6":true,"dnsHijacking":false,"inet4Address":"","inet6Address":"","accessControlProps":{"enable":false,"mode":"rejectSelected","acceptList":[],"rejectList":[]},"allowBypass":false,"systemProxy":false,"bypassDomain":[],"routes":["0.0.0.0/0","::/0"],"mtu":0,"congestionController":""},"startedAt":1234}
