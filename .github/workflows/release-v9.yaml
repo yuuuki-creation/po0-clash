@@ -125,7 +125,10 @@ jobs:
           cache: true
 
       - name: Install APK verification tools
-        run: sdkmanager "build-tools;36.0.0"
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          fi
 
       - name: Fetch CA certificates for concord
         working-directory: mobile
