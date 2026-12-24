@@ -86,7 +86,8 @@ $p = Join-Path $env:TEMP "po0-clash-$(New-Guid).ps1"; try { Invoke-WebRequest -U
 
 ### 从旧版本升级或迁移
 
-- **从 `po0-clash` 5.x / 6.x（Flutter 版）升级**：直接覆盖安装 7.3+ 即可。Windows 安装器会自动卸载旧版 Inno Setup 客户端再装入新版；macOS 安装脚本会替换 `/Applications/po0-clash.app`；Android 使用相同签名可直接覆盖安装。首次启动时，7.3+ 会自动导入旧版的订阅与加白条目，也可以在「工具」->「备份」中导入旧版导出的本地 `.zip` 或 WebDAV 备份。
+- **v5 到 v8 正式版**请保留应用数据，直接覆盖安装。Windows 卸载旧客户端时，请保留配置。升级后先核对订阅和加白，再清理旧版文件。
+- **Android v9.0.0** 使用独立的 `.dev` 包名。正式版无法读取它的私有数据。请先在旧版导出备份，在新版恢复订阅。v9.0.0 的备份不含加白凭据，请从原服务重新获取令牌或链接，确认新版可用后再卸载旧版。
 - **从早期 `v0.8.98-po0.N`（FlClash-po0）迁移**：早期构建使用官方 `FlClash` 的应用 ID，`po0-clash` 不会覆盖它们。请先从旧版导出备份或复制加白 token 并导入 `po0-clash`，再手动卸载旧版。
 
 ## 使用自动加白

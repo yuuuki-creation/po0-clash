@@ -7,184 +7,309 @@ import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 class Po0NativeMigration {
-  static const _markerName = '.po0-migrated-v9';
+  // Tauri also wrote .po0-migrated-v9 before Flutter used SQLite again.
+  static const _markerName = '.po0-flutter-import-v9';
 
   static Future<Config> runOnce(
-    Config config,
-    Map<String, Object?>? storedConfigMap,
-  ) async {
+    Future<Config> Function() loadConfig,
+    Map<String, Object?>? storedConfigMap, {
+    String? legacyHome,
+  }) async {
     final home = await appPath.homeDirPath;
     final marker = File(p.join(home, _markerName));
-    if (await marker.exists()) {
-      return config;
-    }
-
-    var nextConfig = config;
-    final coreDir = Directory(p.join(home, 'core'));
-    final nativeSettingsFile = File(p.join(coreDir.path, 'settings.json'));
-
+    if (await marker.exists()) return loadConfig();
+    final roaming = Platform.environment['APPDATA'];
+    final source =
+        legacyHome ??
+        (Platform.isWindows && roaming != null
+            ? p.join(roaming, po0AppId)
+            : home);
+    final core = Directory(p.join(source, 'core'));
+    final settings = File(p.join(core.path, 'settings.json'));
+    Map<String, dynamic>? native;
+    var complete = true;
     try {
-      final whitelist = File(p.join(home, 'po0_whitelist.json'));
-      final roaming = Platform.environment['APPDATA'];
-      if (Platform.isWindows && roaming != null && !await whitelist.exists()) {
-        final previous = File(p.join(roaming, po0AppId, 'po0_whitelist.json'));
-        if (await previous.exists()) await previous.copy(whitelist.path);
-      }
-      if (await nativeSettingsFile.exists()) {
-        nextConfig = await _migrateFromNative(
-          config,
-          coreDir,
-          nativeSettingsFile,
-        );
-      } else if (storedConfigMap != null && !await whitelist.exists()) {
-        await _migrateFlutter6Whitelist(storedConfigMap);
+      if (await settings.exists()) {
+        native =
+            jsonDecode(await settings.readAsString()) as Map<String, dynamic>;
       }
     } catch (e) {
-      commonPrint.log(
-        'Po0NativeMigration failed: $e',
-        logLevel: LogLevel.warning,
-      );
+      _logFailure(e);
+      complete = false;
     }
 
+    // The general preferences upgrade drops po0FirewallProps on its first save.
     try {
-      await marker.writeAsString('migrated\n');
-    } catch (_) {}
-    return nextConfig;
+      await _importWhitelist(
+        home,
+        source,
+        native?['whitelist'],
+        storedConfigMap,
+      );
+    } catch (e) {
+      _logFailure(e);
+      complete = false;
+    }
+    var config = await loadConfig();
+    final desktop = File(p.join(source, 'profiles.yaml'));
+    try {
+      if (await desktop.exists()) {
+        final yaml = loadYaml(await desktop.readAsString()) as Map;
+        final profiles = <Map<String, dynamic>>[];
+        for (final item in yaml['items'] as List? ?? const []) {
+          if (item['type'] != 'remote' && item['type'] != 'local') continue;
+          profiles.add({
+            'id': item['uid'],
+            'name': item['name'],
+            'kind': item['type'] == 'remote' ? 'subscription' : 'local',
+            'url': item['url'],
+            'file': item['file'],
+          });
+        }
+        if (profiles.isNotEmpty) {
+          final result = await _importProfiles(
+            config,
+            desktop.parent,
+            profiles,
+            yaml['current'],
+          );
+          config = result.config;
+          complete = complete && result.complete;
+        }
+      }
+    } catch (e) {
+      _logFailure(e);
+      complete = false;
+    }
+    try {
+      if (native?['profiles'] case final List profiles
+          when profiles.isNotEmpty) {
+        final result = await _importProfiles(
+          config,
+          core,
+          profiles.cast<Map<String, dynamic>>(),
+          native?['currentProfile'],
+        );
+        config = result.config;
+        complete = complete && result.complete;
+      }
+      if (complete) await marker.writeAsString('migrated\n');
+    } catch (e) {
+      _logFailure(e);
+    }
+    return config;
   }
 
-  static Future<Config> _migrateFromNative(
-    Config config,
-    Directory coreDir,
-    File settingsFile,
-  ) async {
-    final raw = json.decode(await settingsFile.readAsString());
-    if (raw is! Map<String, dynamic>) return config;
+  static void _logFailure(Object error) {
+    commonPrint.log(
+      'Po0NativeMigration failed: ${error.runtimeType}',
+      logLevel: LogLevel.warning,
+    );
+  }
 
+  static Future<void> _importWhitelist(
+    String home,
+    String source,
+    Object? native,
+    Map<String, Object?>? storedConfig,
+  ) async {
+    final target = File(p.join(home, 'po0_whitelist.json'));
+    if (await target.exists()) return;
+    final previous = File(p.join(source, 'po0_whitelist.json'));
+    if (await previous.exists()) {
+      await _writeWhitelist(
+        target,
+        jsonDecode(await previous.readAsString()) as Map,
+      );
+      return;
+    }
+    if (native is Map &&
+        native['entries'] is List &&
+        (native['entries'] as List).isNotEmpty) {
+      await _writeWhitelist(target, native);
+      return;
+    }
+    if (storedConfig != null) await _migrateFlutterWhitelist(storedConfig);
+  }
+
+  static Future<void> _writeWhitelist(File target, Map data) async {
+    final tmp = File('${target.path}.import');
+    await tmp.writeAsString(jsonEncode(data), flush: true);
+    await tmp.rename(target.path);
+  }
+
+  static Future<({Config config, bool complete})> _importProfiles(
+    Config config,
+    Directory profileRoot,
+    List<Map<String, dynamic>> nativeProfiles,
+    Object? current,
+  ) async {
     final profilesDir = Directory(await appPath.profilesPath);
     await profilesDir.create(recursive: true);
-    final nativeProfilesDir = Directory(p.join(coreDir.path, 'profiles'));
+    final nativeProfilesDir = Directory(p.join(profileRoot.path, 'profiles'));
 
     final existingProfiles = await database.profilesDao.query().get();
     var nextId = existingProfiles.isEmpty
         ? 1
         : existingProfiles.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1;
     final imported = <Profile>[...existingProfiles];
-    int? selectedProfileId = config.currentProfileId;
-    final currentNativeId = raw['currentProfile']?.toString();
+    int? selectedProfileId =
+        existingProfiles.any((item) => item.id == config.currentProfileId)
+        ? config.currentProfileId
+        : null;
+    final currentNativeId = selectedProfileId == null
+        ? current?.toString()
+        : null;
+    var missingLocal = false;
+    for (final item in nativeProfiles) {
+      final id = item['id']?.toString() ?? '';
+      if (!_fileName(id)) continue;
+      final name = (item['name']?.toString() ?? '').trim();
+      final kind = (item['kind']?.toString() ?? 'subscription').toLowerCase();
+      final url = (item['url']?.toString() ?? '').trim();
 
-    final nativeProfiles = raw['profiles'];
-    if (nativeProfiles is List) {
-      for (final item in nativeProfiles) {
-        if (item is! Map<String, dynamic>) continue;
-        final id = item['id']?.toString() ?? '';
-        if (id.isEmpty) continue;
-        final name = (item['name']?.toString() ?? '').trim();
-        final kind = (item['kind']?.toString() ?? 'subscription').toLowerCase();
-        final url = (item['url']?.toString() ?? '').trim();
-
-        final alreadyExists = imported.any(
-          (pItem) =>
-              (url.isNotEmpty && pItem.url == url) ||
-              (url.isEmpty && pItem.label == name && name.isNotEmpty),
-        );
-        if (alreadyExists) {
-          if (id == currentNativeId) {
-            final match = imported.firstWhere(
-              (pItem) =>
-                  (url.isNotEmpty && pItem.url == url) ||
-                  (url.isEmpty && pItem.label == name),
-            );
-            selectedProfileId = match.id;
-          }
-          continue;
-        }
-
-        final assignedId = nextId++;
-        final destYaml = File(p.join(profilesDir.path, '$assignedId.yaml'));
-
-        if (kind == 'links' || kind == 'nodes') {
-          final linksFile = File(p.join(nativeProfilesDir.path, '$id.links'));
-          if (await linksFile.exists()) {
-            final destLinks = File(
-              p.join(profilesDir.path, 'po0-nodes-$assignedId.links'),
-            );
-            await linksFile.copy(destLinks.path);
-            await destYaml.writeAsString(
-              _renderManualNodesYaml('po0-nodes-$assignedId.links'),
-            );
-          }
-        } else {
-          final srcYaml = File(p.join(nativeProfilesDir.path, '$id.yaml'));
-          if (await srcYaml.exists()) {
-            await srcYaml.copy(destYaml.path);
-          }
-        }
-
-        final isRemote =
-            kind == 'subscription' &&
-            (url.startsWith('http://') || url.startsWith('https://'));
-        imported.add(
-          Profile(
-            id: assignedId,
-            type: isRemote ? ProfileType.url : ProfileType.file,
-            label: name.isEmpty ? 'Profile $assignedId' : name,
-            url: isRemote ? url : '',
-            lastUpdateDate: DateTime.now(),
-            autoUpdateDuration: defaultUpdateDuration,
-          ),
-        );
-        if (id == currentNativeId) {
-          selectedProfileId = assignedId;
+      final match = imported
+          .where(
+            (profile) => url.isNotEmpty
+                ? profile.url == url
+                : profile.url.isEmpty &&
+                      name.isNotEmpty &&
+                      profile.label == name,
+          )
+          .firstOrNull;
+      final isRemote =
+          kind == 'subscription' &&
+          (url.startsWith('http://') || url.startsWith('https://'));
+      final file = item['file'] as String? ?? '$id.yaml';
+      if (!_fileName(file)) continue;
+      if (match == null) {
+        while (await File(p.join(profilesDir.path, '$nextId.yaml')).exists() ||
+            await File(
+              p.join(profilesDir.path, 'po0-nodes-$nextId.links'),
+            ).exists()) {
+          nextId++;
         }
       }
-    }
-
-    if (imported.length != existingProfiles.length) {
-      await database.batch((batch) {
-        database.profilesDao.setAllWithBatch(batch, imported);
-      });
-    }
-
-    final wlRaw = raw['whitelist'];
-    final whitelist = File(
-      p.join(await appPath.homeDirPath, 'po0_whitelist.json'),
-    );
-    if (wlRaw is Map<String, dynamic> && !await whitelist.exists()) {
-      final entries = <Map<String, dynamic>>[];
-      final list = wlRaw['entries'];
-      if (list is List) {
-        for (final entry in list) {
-          if (entry is Map<String, dynamic>) {
-            entries.add(entry);
-          }
-        }
+      final assignedId = match?.id ?? nextId++;
+      final destYaml = File(p.join(profilesDir.path, '$assignedId.yaml'));
+      if (!await destYaml.exists()) {
+        await _copyProfile(nativeProfilesDir, id, file, assignedId, destYaml);
       }
-      await whitelist.writeAsString(
-        json.encode({'enabled': wlRaw['enabled'] == true, 'entries': entries}),
+      final cached = await destYaml.exists();
+      if (!cached && !isRemote) {
+        missingLocal = true;
+        continue;
+      }
+      if (id == currentNativeId) selectedProfileId = assignedId;
+      if (match != null) continue;
+      final hours = item['updateHours'];
+      final selections = item['selections'];
+      imported.add(
+        Profile(
+          id: assignedId,
+          type: isRemote ? ProfileType.url : ProfileType.file,
+          label: name.isEmpty ? 'Profile $assignedId' : name,
+          url: isRemote ? url : '',
+          lastUpdateDate: cached ? await destYaml.lastModified() : null,
+          autoUpdate: isRemote && item['manualUpdate'] != true,
+          autoUpdateDuration: hours is int && hours > 0
+              ? Duration(hours: hours)
+              : defaultUpdateDuration,
+          selectedMap: selections is Map<String, dynamic>
+              ? selections.cast<String, String>()
+              : const {},
+        ),
       );
     }
 
+    if (imported.length != existingProfiles.length) {
+      await database.profilesDao.putAll([
+        for (var i = existingProfiles.length; i < imported.length; i++)
+          imported[i].toCompanion(i),
+      ]);
+    }
+
+    selectedProfileId ??= imported.firstOrNull?.id;
     if (selectedProfileId != config.currentProfileId) {
       final updated = config.copyWith(currentProfileId: selectedProfileId);
-      await preferences.saveConfig(updated);
-      return updated;
+      if (!await preferences.saveConfig(updated)) {
+        throw StateError('Profile selection was not saved');
+      }
+      config = updated;
     }
-    return config;
+    return (config: config, complete: !missingLocal);
   }
 
-  static Future<void> _migrateFlutter6Whitelist(
+  static bool _fileName(String value) =>
+      value.isNotEmpty &&
+      value != '.' &&
+      value != '..' &&
+      !p.isAbsolute(value) &&
+      p.basename(value) == value;
+
+  static Future<void> _copyProfile(
+    Directory source,
+    String id,
+    String file,
+    int assignedId,
+    File target,
+  ) async {
+    final yaml = File(p.join(source.path, file));
+    final manual = file == 'po0-nodes.yaml';
+    if (!manual && await yaml.exists()) {
+      await yaml.copy(target.path);
+      return;
+    }
+    // Native subscriptions, file imports and manual nodes can all contain share links.
+    for (final name
+        in manual ? ['po0-nodes.links'] : ['$id.txt', '$id.links']) {
+      final links = File(p.join(source.path, name));
+      if (!await links.exists()) continue;
+      final local = File(
+        p.join(target.parent.path, 'po0-nodes-$assignedId.links'),
+      );
+      if (!await local.exists()) await links.copy(local.path);
+      await target.writeAsString(
+        _renderManualNodesYaml(p.basename(local.path)),
+      );
+      return;
+    }
+  }
+
+  static Future<void> _migrateFlutterWhitelist(
     Map<String, Object?> storedConfigMap,
   ) async {
     final props = storedConfigMap['po0FirewallProps'];
     if (props is! Map) return;
-    final enabled = props['enable'] == true;
+    final enabled = props['enable'] == true || props['ggyEnable'] == true;
     final pollSeconds = (props['pollSeconds'] is int)
         ? props['pollSeconds'] as int
         : 5;
     final entries = <Map<String, dynamic>>[];
-    var seq = 0;
+    void add(String text, String name, Po0WhitelistKind hint) {
+      for (final parsed in Po0WhitelistService.parseManySecrets(
+        text,
+        hint: hint,
+      )) {
+        if (entries.any(
+          (e) => e['kind'] == parsed.kind.name && e['value'] == parsed.value,
+        )) {
+          continue;
+        }
+        entries.add({
+          'id': 'fl6_${entries.length}',
+          'name': name,
+          'value': parsed.value,
+          'kind': parsed.kind.name,
+          if (parsed.slot != null) 'slot': parsed.slot,
+          if (parsed.base != null) 'base': parsed.base,
+          'intervalSecs': pollSeconds,
+        });
+      }
+    }
 
     for (final spec in [
       ('tokenEntries', Po0WhitelistKind.po0),
@@ -192,56 +317,21 @@ class Po0NativeMigration {
     ]) {
       final list = props[spec.$1];
       if (list is! List) continue;
-      for (final item in list) {
-        if (item is! Map) continue;
-        final token = (item['token']?.toString() ?? '').trim();
-        final name = (item['name']?.toString() ?? '').trim();
-        for (final parsed in Po0WhitelistService.parseManySecrets(
-          token,
-          hint: spec.$2,
-        )) {
-          if (!entries.any(
-            (e) => e['kind'] == parsed.kind.name && e['value'] == parsed.value,
-          )) {
-            entries.add({
-              'id': 'fl6_${seq++}',
-              'name': name,
-              'value': parsed.value,
-              'kind': parsed.kind.name,
-              if (parsed.slot != null) 'slot': parsed.slot,
-              if (parsed.base != null) 'base': parsed.base,
-              'intervalSecs': pollSeconds,
-            });
-          }
-        }
+      for (final item in list.whereType<Map>()) {
+        add(
+          item['token']?.toString() ?? '',
+          item['name']?.toString().trim() ?? '',
+          spec.$2,
+        );
       }
     }
-    final legacyTokens = props['tokens']?.toString() ?? '';
-    if (legacyTokens.trim().isNotEmpty) {
-      for (final parsed in Po0WhitelistService.parseManySecrets(
-        legacyTokens,
-        hint: Po0WhitelistKind.po0,
-      )) {
-        if (!entries.any(
-          (e) => e['kind'] == parsed.kind.name && e['value'] == parsed.value,
-        )) {
-          entries.add({
-            'id': 'fl6_${seq++}',
-            'name': '',
-            'value': parsed.value,
-            'kind': parsed.kind.name,
-            if (parsed.slot != null) 'slot': parsed.slot,
-            'intervalSecs': pollSeconds,
-          });
-        }
-      }
-    }
-
+    add(props['tokens']?.toString() ?? '', '', Po0WhitelistKind.po0);
     if (entries.isEmpty && !enabled) return;
     final home = await appPath.homeDirPath;
-    await File(
-      p.join(home, 'po0_whitelist.json'),
-    ).writeAsString(json.encode({'enabled': enabled, 'entries': entries}));
+    await _writeWhitelist(File(p.join(home, 'po0_whitelist.json')), {
+      'enabled': enabled,
+      'entries': entries,
+    });
   }
 
   static String _renderManualNodesYaml(String linksFileName) =>

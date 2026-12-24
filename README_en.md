@@ -86,7 +86,8 @@ Only enable system proxy or TUN/VPN in one proxy client at a time so two clients
 
 ### Upgrading from earlier builds
 
-- **From `po0-clash` 5.x / 6.x (Flutter builds)**: Install 7.3+ directly over the existing app. On Windows, the NSIS installer removes the old Inno Setup installation first. On macOS, the install script replaces `/Applications/po0-clash.app`. On Android, the APK upgrades in place. On first launch, 7.3+ automatically imports your existing subscriptions and whitelist entries. WebDAV and local `.zip` backups exported from the Flutter app can also be restored in **Tools** -> **Backup**.
+- **Official v5 through v8 builds** can be upgraded in place. Keep your user data if the Windows uninstaller prompts you. Check subscriptions and whitelist entries before removing old files.
+- **Android v9.0.0** uses a separate `.dev` package. The regular app cannot read its private data. Export a backup in v9.0.0 and restore subscriptions in the new app. The v9.0.0 backup excludes whitelist credentials. Retrieve the original tokens or links from your provider and verify the new app before uninstalling v9.0.0.
 - **From legacy `v0.8.98-po0.N` builds**: Those builds used the upstream `FlClash` app ID, so `po0-clash` does not overwrite them. Export a backup or copy your tokens from the old app, import them into `po0-clash`, and uninstall the old build manually.
 
 ## Using the whitelist

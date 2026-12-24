@@ -318,6 +318,23 @@ void main() {
     expect(_userVersion(raw), 27);
   });
 
+  test(
+    'po0 v5 and v6 keep subscription and local profile IDs from schema 3',
+    () async {
+      _downgradeToV3(raw);
+      raw.execute('ALTER TABLE profiles DROP COLUMN exit_targets');
+      raw.execute('ALTER TABLE profiles DROP COLUMN trust_inbounds');
+      _insertV10Profile(raw, 42, url: 'https://example.org/sub');
+      _insertV10Profile(raw, 43);
+      final database = await openAndMigrate();
+      final profiles = await database.profilesDao.query().get();
+      expect(profiles.map((p) => p.id), [42, 43]);
+      expect(profiles.first.type, ProfileType.url);
+      expect(profiles.first.url, 'https://example.org/sub');
+      expect(profiles.last.type, ProfileType.file);
+    },
+  );
+
   test('the v4 upgrade adds url to scripts', () async {
     _downgradeToV3(raw);
     raw.execute(

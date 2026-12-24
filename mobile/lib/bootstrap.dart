@@ -92,8 +92,7 @@ class Bootstrap {
     globalState.packageInfo = await PackageInfo.fromPlatform();
     final storedConfig = await preferences.getConfigMap();
     _resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
-    var config = await migration.run();
-    config = await Po0NativeMigration.runOnce(config, storedConfig);
+    var config = await Po0NativeMigration.runOnce(migration.run, storedConfig);
     if (_resetMixedPort != null) {
       await preferences.saveConfig(config);
     }
