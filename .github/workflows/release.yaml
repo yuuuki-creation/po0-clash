@@ -3,9 +3,6 @@ name: release
 # Runs only for a release tag or by hand; never on branch pushes or pull
 # requests (docs/development/release.md).
 on:
-  push:
-    tags:
-      - 'v[0-9]*'
   workflow_dispatch:
     inputs:
       tag:

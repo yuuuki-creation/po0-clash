@@ -4,10 +4,6 @@ name: native-release
 # The release starts as a draft so its own assets are smoke-tested before it is published.
 # A push to `native` that edits this file builds without publishing.
 on:
-  push:
-    tags: ['native-v*']
-    branches: ['native']
-    paths: ['.github/workflows/native-release.yaml']
   workflow_dispatch:
     inputs:
       tag:

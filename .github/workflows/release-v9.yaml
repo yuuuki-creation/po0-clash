@@ -42,7 +42,7 @@ jobs:
           - os: macos-15
             target: aarch64-apple-darwin
             config: src-tauri/tauri.macos.conf.json
-          - os: macos-15-intel
+          - os: macos-15
             target: x86_64-apple-darwin
             config: src-tauri/tauri.macos.conf.json
     runs-on: ${{ matrix.os }}
