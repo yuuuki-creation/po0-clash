@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/core", "crates/ffi", "apps/windows/src-tauri"]
-exclude = ["plugins/rust_api/rust", "services/helper"]
+exclude = ["plugins/rust_api/rust", "services/helper", "desktop", "mobile", "mobile/plugins/native/rust", "mobile/concord"]
 
 [workspace.package]
 version = "0.1.0"
