@@ -393,14 +393,14 @@ mod tests {
     #[test]
     fn unit_names_the_owner_and_the_helper_it_starts() {
         let unit = unit_contents(
-            Path::new("/opt/FlClash/FlClashHelperService"),
+            Path::new("/opt/po0-clash/Po0ClashHelperService"),
             Owner {
                 uid: 1000,
                 gid: 1001,
             },
         );
 
-        assert!(unit.contains("ExecStart=\"/opt/FlClash/FlClashHelperService\"\n"));
+        assert!(unit.contains("ExecStart=\"/opt/po0-clash/Po0ClashHelperService\"\n"));
         assert!(unit.contains("Group=1001\n"));
         assert!(unit.contains("Environment=FLCLASH_HELPER_OWNER_UID=1000\n"));
         assert!(unit.contains("Environment=FLCLASH_HELPER_OWNER_GID=1001\n"));
@@ -423,7 +423,7 @@ mod tests {
     #[test]
     fn reads_the_owner_back_out_of_an_installed_unit() {
         let unit = unit_contents(
-            Path::new("/opt/FlClash/FlClashHelperService"),
+            Path::new("/opt/po0-clash/Po0ClashHelperService"),
             Owner {
                 uid: 1000,
                 gid: 1001,

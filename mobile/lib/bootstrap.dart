@@ -94,7 +94,6 @@ class Bootstrap {
     _resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
     var config = await migration.run();
     config = await Po0NativeMigration.runOnce(config, storedConfig);
-    await Po0WhitelistService.instance.init();
     if (_resetMixedPort != null) {
       await preferences.saveConfig(config);
     }
@@ -131,6 +130,11 @@ class Bootstrap {
       ],
     );
     globalState.container = container;
+    await Po0WhitelistService.instance.init(
+      running: () =>
+          container.read(isStartProvider) &&
+          !container.read(servicePausedProvider),
+    );
     container
         .read(dynamicColorProvider.notifier)
         .seed(

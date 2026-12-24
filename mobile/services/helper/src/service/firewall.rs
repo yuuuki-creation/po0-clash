@@ -42,27 +42,27 @@ mod tests {
     use super::*;
     use std::io::Error;
 
-    const CORE: &str = r"C:\Program Files\FlClashHelperService\FlClashCore.exe";
+    const CORE: &str = r"C:\Program Files\Po0ClashHelperService\Po0ClashCore.exe";
     const DELETE: [&str; 7] = [
         "advfirewall",
         "firewall",
         "delete",
         "rule",
-        "name=FlClashHelperService",
+        "name=Po0ClashHelperService",
         "dir=in",
-        r"program=C:\Program Files\FlClashHelperService\FlClashCore.exe",
+        r"program=C:\Program Files\Po0ClashHelperService\Po0ClashCore.exe",
     ];
     const ADD: [&str; 10] = [
         "advfirewall",
         "firewall",
         "add",
         "rule",
-        "name=FlClashHelperService",
+        "name=Po0ClashHelperService",
         "dir=in",
         "action=allow",
         "enable=yes",
         "profile=any",
-        r"program=C:\Program Files\FlClashHelperService\FlClashCore.exe",
+        r"program=C:\Program Files\Po0ClashHelperService\Po0ClashCore.exe",
     ];
 
     #[test]
@@ -134,7 +134,7 @@ mod tests {
     #[test]
     fn a_rule_of_the_same_name_for_another_program_survives_install_and_uninstall() {
         let other = rule(&[
-            "name=FlClashHelperService",
+            "name=Po0ClashHelperService",
             "dir=in",
             "action=block",
             r"program=C:\other.exe",

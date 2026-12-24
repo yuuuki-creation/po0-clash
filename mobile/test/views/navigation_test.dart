@@ -44,6 +44,7 @@ void main() {
       PageLabel.dashboard,
       PageLabel.proxies,
       PageLabel.profiles,
+      PageLabel.whitelist,
       PageLabel.requests,
       PageLabel.logs,
       PageLabel.usage,
@@ -54,6 +55,7 @@ void main() {
       PageLabel.requests,
       PageLabel.proxies,
       PageLabel.profiles,
+      PageLabel.whitelist,
       PageLabel.logs,
       PageLabel.usage,
       PageLabel.tools,
@@ -91,6 +93,7 @@ void main() {
       PageLabel.dashboard,
       PageLabel.proxies,
       PageLabel.profiles,
+      PageLabel.whitelist,
       PageLabel.tools,
     ]);
     expect(
@@ -103,6 +106,7 @@ void main() {
       PageLabel.requests,
       PageLabel.proxies,
       PageLabel.profiles,
+      PageLabel.whitelist,
       PageLabel.tools,
     ]);
     expect(

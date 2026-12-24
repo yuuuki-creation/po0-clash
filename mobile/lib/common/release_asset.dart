@@ -5,7 +5,7 @@ import 'dart:ffi' show Abi;
 const releaseFilePrefix = 'po0-clash';
 
 /// The Core executable beside the app, without the platform's extension.
-const coreFileName = 'FlClashCore';
+const coreFileName = 'Po0ClashCore';
 
 enum ReleaseOs { windows, macos, linux, android }
 

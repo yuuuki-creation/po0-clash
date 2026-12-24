@@ -8,10 +8,6 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:path/path.dart' as p;
 
-/// Migrates data into the v9 FlClash Android app without data loss:
-/// - Priority 1: Native 7.x-8.x (`<homeDir>/core/settings.json` + `core/profiles/`)
-/// - Priority 2: Flutter 6.x `po0FirewallProps` in `shared_preferences` (its SQLite
-///   profiles are already preserved in place by FlClash's own migration).
 class Po0NativeMigration {
   static const _markerName = '.po0-migrated-v9';
 
@@ -30,13 +26,19 @@ class Po0NativeMigration {
     final nativeSettingsFile = File(p.join(coreDir.path, 'settings.json'));
 
     try {
+      final whitelist = File(p.join(home, 'po0_whitelist.json'));
+      final roaming = Platform.environment['APPDATA'];
+      if (Platform.isWindows && roaming != null && !await whitelist.exists()) {
+        final previous = File(p.join(roaming, po0AppId, 'po0_whitelist.json'));
+        if (await previous.exists()) await previous.copy(whitelist.path);
+      }
       if (await nativeSettingsFile.exists()) {
         nextConfig = await _migrateFromNative(
           config,
           coreDir,
           nativeSettingsFile,
         );
-      } else if (storedConfigMap != null) {
+      } else if (storedConfigMap != null && !await whitelist.exists()) {
         await _migrateFlutter6Whitelist(storedConfigMap);
       }
     } catch (e) {
@@ -120,7 +122,8 @@ class Po0NativeMigration {
           }
         }
 
-        final isRemote = kind == 'subscription' &&
+        final isRemote =
+            kind == 'subscription' &&
             (url.startsWith('http://') || url.startsWith('https://'));
         imported.add(
           Profile(
@@ -145,7 +148,10 @@ class Po0NativeMigration {
     }
 
     final wlRaw = raw['whitelist'];
-    if (wlRaw is Map<String, dynamic>) {
+    final whitelist = File(
+      p.join(await appPath.homeDirPath, 'po0_whitelist.json'),
+    );
+    if (wlRaw is Map<String, dynamic> && !await whitelist.exists()) {
       final entries = <Map<String, dynamic>>[];
       final list = wlRaw['entries'];
       if (list is List) {
@@ -155,12 +161,8 @@ class Po0NativeMigration {
           }
         }
       }
-      final home = await appPath.homeDirPath;
-      await File(p.join(home, 'po0_whitelist.json')).writeAsString(
-        json.encode({
-          'enabled': wlRaw['enabled'] == true,
-          'entries': entries,
-        }),
+      await whitelist.writeAsString(
+        json.encode({'enabled': wlRaw['enabled'] == true, 'entries': entries}),
       );
     }
 
@@ -237,12 +239,13 @@ class Po0NativeMigration {
 
     if (entries.isEmpty && !enabled) return;
     final home = await appPath.homeDirPath;
-    await File(p.join(home, 'po0_whitelist.json')).writeAsString(
-      json.encode({'enabled': enabled, 'entries': entries}),
-    );
+    await File(
+      p.join(home, 'po0_whitelist.json'),
+    ).writeAsString(json.encode({'enabled': enabled, 'entries': entries}));
   }
 
-  static String _renderManualNodesYaml(String linksFileName) => '''
+  static String _renderManualNodesYaml(String linksFileName) =>
+      '''
 mixed-port: 7890
 mode: rule
 proxy-providers:

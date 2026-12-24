@@ -402,6 +402,42 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dark => 'ダーク';
 
   @override
+  String get whitelistTitle => 'ホワイトリスト';
+
+  @override
+  String get whitelistAuto => '自動登録';
+
+  @override
+  String get whitelistInterval => '確認間隔（秒）';
+
+  @override
+  String get whitelistSlot => 'スロット';
+
+  @override
+  String get whitelistLink => '登録リンク';
+
+  @override
+  String get whitelistQuery => '登録状況の照会リンク';
+
+  @override
+  String get whitelistTraffic => '通信量の照会リンク';
+
+  @override
+  String get whitelistLeft => '残り通信量';
+
+  @override
+  String get whitelistUnlimited => '無制限';
+
+  @override
+  String get whitelistInvalid => 'リンクの種類、アカウント、スロット、間隔を確認してください';
+
+  @override
+  String get whitelistAdded => '登録済み';
+
+  @override
+  String get profileOrNode => 'サブスクリプションまたはノードのリンク';
+
+  @override
   String get importFromLink => 'リンクからインポート';
 
   @override
@@ -416,10 +452,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      'スマートフォンからリンクを受け取るには、FlClash がローカルネットワークにアクセスするための「付近のデバイス」権限が必要です。アプリの設定でオンにしてください。';
+      'スマートフォンからリンクを受け取るには、po0-clash がローカルネットワークにアクセスするための「付近のデバイス」権限が必要です。アプリの設定でオンにしてください。';
 
   @override
-  String get sendFromPhonePageTitle => 'FlClash にリンクを送信';
+  String get sendFromPhonePageTitle => 'po0-clash にリンクを送信';
 
   @override
   String get sendFromPhonePageHint => 'サブスクリプションリンクまたはプロキシ共有リンク';
@@ -434,7 +470,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sendFromPhoneConfirmTitle => 'スマートフォンから届いたリンクをインポートしますか？';
 
   @override
-  String get shareQrcodeTip => '別のデバイスの FlClash でスキャンすると、このプロファイルをインポートできます。';
+  String get shareQrcodeTip => '別のデバイスの po0-clash でスキャンすると、このプロファイルをインポートできます。';
 
   @override
   String get qrcodeTooLongTip => 'このリンクは長すぎて QR コードにできません。「リンクをコピー」を使ってください。';
@@ -1341,7 +1377,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      'FlClash（以下「本ソフトウェア」）を使用する前に、本声明をよくお読みのうえ十分に理解してください。「同意する」をタップすると、以下の内容を読み理解したことになります。続行しない場合は「終了」をタップしてください。';
+      'po0-clash（以下「本ソフトウェア」）を使用する前に、本声明をよくお読みのうえ十分に理解してください。「同意する」をタップすると、以下の内容を読み理解したことになります。続行しない場合は「終了」をタップしてください。';
 
   @override
   String get disclaimerSoftwareTitle => 'ソフトウェアの性質';
@@ -2429,11 +2465,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get helperCorruptTip =>
-      'Helper サービスが利用できないため、TUN モードを有効にできません。FlClash を再インストールしてください。';
+      'Helper サービスが利用できないため、TUN モードを有効にできません。po0-clash を再インストールしてください。';
 
   @override
   String get helperInsecureDirTip =>
-      'Helper のコピー先ディレクトリ（Program Files 内の FlClashHelperService）が他のアカウントから変更可能なため、Helper サービスを登録できません。このディレクトリの権限を確認してからやり直してください。';
+      'Helper のコピー先ディレクトリ（Program Files 内の Po0ClashHelperService）が他のアカウントから変更可能なため、Helper サービスを登録できません。このディレクトリの権限を確認してからやり直してください。';
 
   @override
   String get tunAuthorizationFailed => 'TUN を承認できなかったため、今回の実行では TUN を使用しません。';
@@ -2443,12 +2479,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows が FlClashCore.exe の実行を拒否しました（エラー $code）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで FlClash を許可するか、ポリシーを無効にしてから再試行してください。';
+    return 'Windows が Po0ClashCore.exe の実行を拒否しました（エラー $code）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで po0-clash を許可するか、ポリシーを無効にしてから再試行してください。';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows のスマート アプリ コントロールが、署名されていない FlClashCore.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、FlClash を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。';
+      'Windows のスマート アプリ コントロールが、署名されていない Po0ClashCore.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、po0-clash を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。';
 
   @override
   String get hideFromList => 'リストから隠す';
@@ -3294,7 +3330,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'FlClash の起動中にエラーが発生したため、続行できません。詳細をコピーして問題を報告できます。繰り返し発生する場合は、データを消去すると起動できるようになることがあります。';
+      'po0-clash の起動中にエラーが発生したため、続行できません。詳細をコピーして問題を報告できます。繰り返し発生する場合は、データを消去すると起動できるようになることがあります。';
 
   @override
   String get errorDetails => 'エラーの詳細';
@@ -4088,7 +4124,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      'オンにすると、FlClash は復号するホストに送られるすべての内容（Cookie やパスワードを含む）を読み取れます。書き換えが必要なホストに限ってオンにしてください。';
+      'オンにすると、po0-clash は復号するホストに送られるすべての内容（Cookie やパスワードを含む）を読み取れます。書き換えが必要なホストに限ってオンにしてください。';
 
   @override
   String get generateCertificate => '証明書を生成';
@@ -4098,7 +4134,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      '新しい証明書が現在の証明書を置き換えます。FlClash は可能な場合、現在の証明書をこのデバイスの信頼されたルートから削除します。現在の証明書を信頼している他のデバイスには、新しい証明書をインストールする必要があります。';
+      '新しい証明書が現在の証明書を置き換えます。po0-clash は可能な場合、現在の証明書をこのデバイスの信頼されたルートから削除します。現在の証明書を信頼している他のデバイスには、新しい証明書をインストールする必要があります。';
 
   @override
   String get exportCertificate => '証明書をエクスポート';
@@ -4207,7 +4243,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return '古い証明書 $name はシステムの信頼された証明書に残っています。root マネージャーで FlClash に root を許可してから再生成するか、そこで「FlClash MITM CA」モジュールを削除して再起動してください。';
+    return '古い証明書 $name はシステムの信頼された証明書に残っています。root マネージャーで po0-clash に root を許可してから再生成するか、そこで「FlClash MITM CA」モジュールを削除して再起動してください。';
   }
 
   @override
@@ -4232,14 +4268,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      'この証明書は root モジュール「FlClash MITM CA」によってシステムに追加されています。root マネージャーで FlClash に root を許可してからもう一度試すか、そこでモジュールを削除して再起動してください。';
+      'この証明書は root モジュール「FlClash MITM CA」によってシステムに追加されています。root マネージャーで po0-clash に root を許可してからもう一度試すか、そこでモジュールを削除して再起動してください。';
 
   @override
   String get mitmDecryptHost => 'このホストを復号';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return '$host をホスト名リストに追加しますか？FlClash は Cookie やパスワードを含め、このホストに送られる内容を読み取れるようになります。';
+    return '$host をホスト名リストに追加しますか？po0-clash は Cookie やパスワードを含め、このホストに送られる内容を読み取れるようになります。';
   }
 
   @override
@@ -4385,22 +4421,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mitmSkipFinalRule => 'モジュールのルールは先頭に入るため、最終ルールは以降のすべてのルールを隠してしまいます';
 
   @override
-  String get mitmSkipDeviceRule => 'このルールには FlClash が読み取れないデバイスやネットワークの情報が必要です';
+  String get mitmSkipDeviceRule =>
+      'このルールには po0-clash が読み取れないデバイスやネットワークの情報が必要です';
 
   @override
   String get mitmSkipRequirement => 'この行の使用条件をこのデバイスは満たしていません';
 
   @override
-  String get mitmSkipManagedCa => 'CA 証明書は FlClash が管理しており、モジュールからは変更できません';
+  String get mitmSkipManagedCa => 'CA 証明書は po0-clash が管理しており、モジュールからは変更できません';
 
   @override
   String get mitmSkipProxies => 'モジュールはプロキシやプロキシグループを変更できません';
 
   @override
-  String get mitmSkipAppOnly => '元のアプリ固有の機能で、FlClash には対応するものがありません';
+  String get mitmSkipAppOnly => '元のアプリ固有の機能で、po0-clash には対応するものがありません';
 
   @override
-  String get mitmSkipReflect => 'FlClash はパケットを送信元へ折り返せません';
+  String get mitmSkipReflect => 'po0-clash はパケットを送信元へ折り返せません';
 
   @override
   String get mitmSkipSkipVerifyAll => 'すべてのホストで証明書の検証を無効にすることはできません';
@@ -4611,13 +4648,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get updateInstallPermissionDesc =>
-      'FlClash にはまだアプリをインストールする権限がないため、Android はこのアップデートをブロックします。システム設定で FlClash の「不明なアプリのインストール」をオンにしてから、戻ってアップデートをインストールしてください。';
+      'po0-clash にはまだアプリをインストールする権限がないため、Android はこのアップデートをブロックします。システム設定で po0-clash の「不明なアプリのインストール」をオンにしてから、戻ってアップデートをインストールしてください。';
 
   @override
   String get updateNotVerified => 'ダウンロードした更新を検証できませんでした。';
 
   @override
-  String get updateRestartTip => '更新をインストールするため FlClash を終了し、完了後に再び起動します。';
+  String get updateRestartTip => '更新をインストールするため po0-clash を終了し、完了後に再び起動します。';
 
   @override
   String get updateDownloadFailed => '更新をダウンロードできませんでした。';
@@ -4879,10 +4916,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailnetNewLink => '新しいリンクを取得';
 
   @override
-  String get tailnetStartHint => 'FlClash サービスの起動後に Tailscale が自動的に接続します。';
+  String get tailnetStartHint => 'po0-clash サービスの起動後に Tailscale が自動的に接続します。';
 
   @override
-  String get tailnetSuspendedDesc => 'FlClash の一時停止が終わると、Tailscale は自動的に接続します。';
+  String get tailnetSuspendedDesc =>
+      'po0-clash の一時停止が終わると、Tailscale は自動的に接続します。';
 
   @override
   String get tailnetRetryHint => '再試行すると、再接続せずに Tailscale の状態を再取得します。';
@@ -5166,7 +5204,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmNoCertificateTip =>
-      'HTTPS の復号には、FlClash がこの端末で生成するルート証明書が必要です。';
+      'HTTPS の復号には、po0-clash がこの端末で生成するルート証明書が必要です。';
 
   @override
   String get generate => '生成';

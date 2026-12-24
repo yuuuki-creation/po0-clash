@@ -6,25 +6,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val po0SigningDir = rootProject.file("../../android")
 val signingProperties = Properties().apply {
-    val signingFile = rootProject.file("signing.properties")
-    if (signingFile.exists()) {
-        signingFile.inputStream().use { load(it) }
-    }
-    val localPropertiesFile = rootProject.file("local.properties")
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use { load(it) }
-    }
+    po0SigningDir.resolve("signing.properties").inputStream().use { load(it) }
 }
-
-val releaseStoreFile = file("keystore.jks")
-val releaseStorePassword = signingProperties.getProperty("storePassword")
-val releaseKeyAlias = signingProperties.getProperty("keyAlias")
-val releaseKeyPassword = signingProperties.getProperty("keyPassword")
-val hasReleaseSigning = releaseStoreFile.exists() &&
-    releaseStorePassword != null &&
-    releaseKeyAlias != null &&
-    releaseKeyPassword != null
 
 android {
     namespace = "com.follow.clash"
@@ -45,13 +30,11 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseSigning) {
-            create("release") {
-                storeFile = releaseStoreFile
-                storePassword = releaseStorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
-            }
+        create("release") {
+            storeFile = po0SigningDir.resolve("app/keystore.jks")
+            storePassword = signingProperties.getProperty("storePassword")
+            keyAlias = signingProperties.getProperty("keyAlias")
+            keyPassword = signingProperties.getProperty("keyPassword")
         }
     }
 
@@ -70,12 +53,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            } else {
-                signingConfig = signingConfigs.getByName("debug")
-                applicationIdSuffix = ".dev"
-            }
+            signingConfig = signingConfigs.getByName("release")
 
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

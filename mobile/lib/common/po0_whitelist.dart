@@ -8,9 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
-const _directHttpChannel = MethodChannel(
-  'io.github.yuuukicreation.po0clash/direct_http',
-);
+const _directHttpChannel = MethodChannel('$po0AppId/direct_http');
 
 const _po0Hosts = ['43.142.1.200', '124.221.69.228'];
 const _po0Prefix = 'pgnfw_';
@@ -35,6 +33,20 @@ class Po0TrafficUsage {
   final double? usedGb;
   final double? totalGb;
   final double? remainingGb;
+
+  double? get left {
+    if (unlimited) return null;
+    final total = totalGb;
+    final used = usedGb;
+    return remainingGb ?? (total != null && used != null ? total - used : null);
+  }
+
+  double? get fraction {
+    final total = totalGb;
+    final remaining = left;
+    if (total == null || total <= 0 || remaining == null) return null;
+    return (remaining / total).clamp(0.0, 1.0);
+  }
 
   const Po0TrafficUsage({
     required this.unlimited,
@@ -84,6 +96,15 @@ class Po0GgyWrite {
 
 class Po0WhitelistEntry {
   final String id;
+  String? parentId;
+
+  String get input => kind == Po0WhitelistKind.po0
+      ? value
+      : Po0WhitelistService.ggyUrl(
+          Po0WhitelistService.entryBase(this),
+          value,
+          null,
+        );
   final String name;
   final String value;
   final Po0WhitelistKind kind;
@@ -100,6 +121,7 @@ class Po0WhitelistEntry {
 
   Po0WhitelistEntry({
     required this.id,
+    this.parentId,
     required this.name,
     required this.value,
     required this.kind,
@@ -109,7 +131,7 @@ class Po0WhitelistEntry {
   });
 
   String get label {
-    final head = value.length <= 12 ? value : value.substring(0, 12);
+    final head = value.length <= 12 ? '••••' : value.substring(0, 12);
     return '$head…';
   }
 
@@ -120,14 +142,15 @@ class Po0WhitelistEntry {
   };
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'value': value,
-        'kind': kind.name,
-        if (slot != null) 'slot': slot,
-        'intervalSecs': effectiveIntervalSecs,
-        if (base != null) 'base': base,
-      };
+    'id': id,
+    if (parentId != null) 'parentId': parentId,
+    'name': name,
+    'value': value,
+    'kind': kind.name,
+    if (slot != null) 'slot': slot,
+    'intervalSecs': effectiveIntervalSecs,
+    if (base != null) 'base': base,
+  };
 
   static Po0WhitelistEntry? fromJson(Map<String, dynamic> json) {
     final rawValue = (json['value'] as String? ?? '').trim();
@@ -150,6 +173,7 @@ class Po0WhitelistEntry {
       id: (json['id'] as String? ?? '').isEmpty
           ? DateTime.now().microsecondsSinceEpoch.toString()
           : json['id'] as String,
+      parentId: json['parentId'] as String?,
       name: (json['name'] as String? ?? '').trim(),
       value: parsed.value,
       kind: kind,
@@ -455,7 +479,45 @@ class Po0WhitelistService extends ChangeNotifier {
     return File(p.join(home, _storeFileName));
   }
 
-  Future<void> init() async {
+  bool Function()? _running;
+  String? _proxy;
+  List<PatchEntry> desktopPatch = const [];
+
+  Future<void> init({required bool Function() running}) async {
+    _running = running;
+    if (Platform.isWindows || Platform.isMacOS) {
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = socket.port;
+      await socket.close();
+      final user = generateRandomSecret(12);
+      final password = generateRandomSecret(24);
+      _proxy = 'PROXY $user:$password@127.0.0.1:$port';
+      desktopPatch = [
+        PatchEntry.append(
+          ['listeners'],
+          [
+            {
+              'name': 'po0-direct',
+              'type': 'http',
+              'listen': '127.0.0.1',
+              'port': port,
+              'proxy': 'DIRECT',
+              'users': [
+                {'username': user, 'password': password},
+              ],
+            },
+          ],
+        ),
+        PatchEntry.append(
+          ['tun', 'route-exclude-address'],
+          [for (final host in _po0Hosts) '$host/32'],
+        ),
+        PatchEntry.prepend(
+          ['rules'],
+          [for (final host in _po0Hosts) 'IP-CIDR,$host/32,DIRECT,no-resolve'],
+        ),
+      ];
+    }
     await reloadFromDisk();
     _restartTimer();
   }
@@ -470,6 +532,7 @@ class Po0WhitelistService extends ChangeNotifier {
       final raw = json.decode(await file.readAsString());
       if (raw is Map<String, dynamic>) {
         _enabled = raw['enabled'] == true;
+        _lastCidr.clear();
         _entries.clear();
         final list = raw['entries'];
         if (list is List) {
@@ -479,23 +542,27 @@ class Po0WhitelistService extends ChangeNotifier {
               if (entry != null) _entries.add(entry);
             }
           }
+          groupLegacy(_entries);
         }
       }
     } catch (e) {
       commonPrint.log(
-        'po0 whitelist load failed: $e',
+        'po0 whitelist load failed: ${e.runtimeType}',
         logLevel: LogLevel.warning,
       );
     }
     notifyListeners();
   }
 
-  Future<void> saveToDisk() async {
+  Future<void> saveToDisk([
+    List<Po0WhitelistEntry>? next,
+    bool? enabled,
+  ]) async {
     final file = await _storeFile();
     await file.parent.create(recursive: true);
     final payload = json.encode({
-      'enabled': _enabled,
-      'entries': _entries.map((e) => e.toJson()).toList(),
+      'enabled': enabled ?? _enabled,
+      'entries': (next ?? _entries).map((e) => e.toJson()).toList(),
     });
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(payload);
@@ -503,8 +570,8 @@ class Po0WhitelistService extends ChangeNotifier {
   }
 
   Future<void> setEnabled(bool value) async {
+    await saveToDisk(null, value);
     _enabled = value;
-    await saveToDisk();
     _restartTimer();
     notifyListeners();
     if (value) {
@@ -512,56 +579,126 @@ class Po0WhitelistService extends ChangeNotifier {
     }
   }
 
-  Future<void> addEntry({
-    required String name,
-    required String rawValue,
-    int? slot,
-    int intervalSecs = 5,
-  }) async {
-    final parsed = parseSecret(rawValue);
-    if (parsed == null) {
-      throw const FormatException('Invalid po0 token or ggy whitelist URL');
+  static void groupLegacy(List<Po0WhitelistEntry> entries) {
+    for (final child in entries) {
+      if (child.kind != Po0WhitelistKind.ggyQuery &&
+          child.kind != Po0WhitelistKind.ggyTraffic) {
+        continue;
+      }
+      final scope = linkScope(entryBase(child));
+      final parents = entries.where(
+        (e) =>
+            e.kind == Po0WhitelistKind.ggy && linkScope(entryBase(e)) == scope,
+      );
+      if (child.parentId != null) {
+        if (!parents.any((e) => e.id == child.parentId)) child.parentId = null;
+        continue;
+      }
+      if (parents.length == 1 &&
+          entries
+                  .where(
+                    (e) =>
+                        e.kind == child.kind &&
+                        linkScope(entryBase(e)) == scope,
+                  )
+                  .length ==
+              1) {
+        child.parentId = parents.single.id;
+      }
     }
-    final chosenSlot = switch (parsed.kind) {
-      Po0WhitelistKind.po0 => slot ?? parsed.slot,
-      Po0WhitelistKind.ggy => parsed.slot,
-      Po0WhitelistKind.ggyQuery || Po0WhitelistKind.ggyTraffic => null,
-    };
-    if (parsed.kind == Po0WhitelistKind.po0 &&
-        chosenSlot != null &&
-        (chosenSlot < 0 || chosenSlot > 4)) {
-      throw const FormatException('po0 slot must be between 0 and 4');
-    }
-    if (_entries.any(
-      (e) =>
-          e.kind == parsed.kind &&
-          e.value == parsed.value &&
-          e.base == parsed.base,
-    )) {
-      throw const FormatException('Whitelist entry already exists');
-    }
-    _entries.add(
-      Po0WhitelistEntry(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        name: name.trim(),
-        value: parsed.value,
-        kind: parsed.kind,
-        slot: chosenSlot,
-        intervalSecs: intervalSecs,
-        base: parsed.base,
-      ),
-    );
-    await saveToDisk();
-    _restartTimer();
-    notifyListeners();
   }
 
-  Future<void> removeEntry(String id) async {
-    _entries.removeWhere((e) => e.id == id);
-    _lastCidr.remove(id);
-    await saveToDisk();
-    notifyListeners();
+  Po0WhitelistEntry? childOf(String id, Po0WhitelistKind kind) =>
+      _entries.where((e) => e.parentId == id && e.kind == kind).firstOrNull;
+
+  static List<Po0WhitelistEntry> editedEntries(
+    List<Po0WhitelistEntry> entries, {
+    required String id,
+    required Po0WhitelistKind kind,
+    required String name,
+    required String rawValue,
+    String query = '',
+    String traffic = '',
+    int? slot,
+    int intervalSecs = 5,
+  }) {
+    final next = entries.where((e) => e.id != id && e.parentId != id).toList();
+    final index = entries.indexWhere((e) => e.id == id);
+    final group = <Po0WhitelistEntry>[];
+    void append(String raw, Po0WhitelistKind expected) {
+      final parsed = parseSecret(raw);
+      if (parsed == null ||
+          parsed.kind != expected ||
+          (group.isNotEmpty &&
+              linkScope(parsed.base!) != linkScope(entryBase(group.first)))) {
+        throw const FormatException();
+      }
+      final chosen = group.isEmpty ? slot ?? parsed.slot : null;
+      if (chosen != null &&
+              (chosen < 0 ||
+                  chosen > (expected == Po0WhitelistKind.po0 ? 4 : 255)) ||
+          expected == Po0WhitelistKind.po0 &&
+              (intervalSecs < 5 || intervalSecs > 3600)) {
+        throw const FormatException();
+      }
+      final duplicates = next
+          .where(
+            (e) =>
+                e.kind == expected &&
+                e.value == parsed.value &&
+                e.base == parsed.base,
+          )
+          .toList();
+      if (duplicates.isNotEmpty) {
+        if (group.isEmpty || duplicates.any((e) => e.parentId != null)) {
+          throw StateError('duplicate');
+        }
+        next.removeWhere(duplicates.contains);
+      }
+      group.add(
+        Po0WhitelistEntry(
+          id: group.isEmpty ? id : '$id-${expected.name}',
+          parentId: group.isEmpty ? null : id,
+          name: name.trim(),
+          value: parsed.value,
+          kind: expected,
+          slot: chosen,
+          intervalSecs: intervalSecs,
+          base: parsed.base,
+        ),
+      );
+    }
+
+    append(rawValue, kind);
+    if (kind == Po0WhitelistKind.ggy) {
+      if (query.trim().isNotEmpty) append(query, Po0WhitelistKind.ggyQuery);
+      if (traffic.trim().isNotEmpty) {
+        append(traffic, Po0WhitelistKind.ggyTraffic);
+      }
+    }
+    next.insertAll(
+      index < 0 ? next.length : index.clamp(0, next.length),
+      group,
+    );
+    return next;
   }
+
+  Future<void> replaceEntries(List<Po0WhitelistEntry> next) async {
+    await saveToDisk(next);
+    for (final entry in _entries) {
+      if (!next.contains(entry)) _lastCidr.remove(entry.id);
+    }
+    _entries
+      ..clear()
+      ..addAll(next);
+    _restartTimer();
+    notifyListeners();
+    unawaited(_pollDue(trafficOnly: !_enabled));
+  }
+
+  Future<void> removeEntry(String id) => replaceEntries(
+    _entries.where((e) => e.id != id && e.parentId != id).toList(),
+  );
 
   void _restartTimer() {
     _timer?.cancel();
@@ -572,29 +709,15 @@ class Po0WhitelistService extends ChangeNotifier {
     });
   }
 
-  Po0WhitelistEntry? _pairedQuery(Po0WhitelistEntry entry) {
-    final scope = linkScope(entryBase(entry));
-    for (final candidate in _entries) {
-      if (candidate.kind == Po0WhitelistKind.ggyQuery &&
-          linkScope(entryBase(candidate)) == scope) {
-        return candidate;
-      }
-    }
-    return null;
-  }
-
-  bool _hasPairedWhitelist(Po0WhitelistEntry query) {
-    final scope = linkScope(entryBase(query));
-    return _entries.any(
-      (e) => e.kind == Po0WhitelistKind.ggy && linkScope(entryBase(e)) == scope,
-    );
-  }
-
-  Future<void> _pollDue() async {
-    if (_polling || !_enabled) return;
+  Future<void> _pollDue({bool trafficOnly = false}) async {
+    if (_polling || (!_enabled && !trafficOnly)) return;
     final now = DateTime.now();
     final due = _entries.where((e) {
-      if (e.kind == Po0WhitelistKind.ggyQuery && _hasPairedWhitelist(e)) {
+      if (trafficOnly &&
+          (e.kind != Po0WhitelistKind.ggyTraffic || e.lastPolled != null)) {
+        return false;
+      }
+      if (e.kind == Po0WhitelistKind.ggyQuery && e.parentId != null) {
         return false;
       }
       final last = e.lastPolled;
@@ -605,6 +728,7 @@ class Po0WhitelistService extends ChangeNotifier {
     _polling = true;
     try {
       for (final entry in due) {
+        if (!_enabled && !trafficOnly) break;
         await _pollOne(entry);
       }
     } finally {
@@ -632,14 +756,12 @@ class Po0WhitelistService extends ChangeNotifier {
     Duration timeout,
   ) async {
     if (Platform.isAndroid) {
-      final raw = await _directHttpChannel.invokeMapMethod<String, dynamic>(
-        'request',
-        {
-          'method': method,
-          'url': uri.toString(),
-          'timeoutMs': timeout.inMilliseconds,
-        },
-      );
+      final raw = await _directHttpChannel
+          .invokeMapMethod<String, dynamic>('request', {
+            'method': method,
+            'url': uri.toString(),
+            'timeoutMs': timeout.inMilliseconds,
+          });
       if (raw == null) {
         throw const HttpException('Empty response from Android direct HTTP');
       }
@@ -648,11 +770,20 @@ class Po0WhitelistService extends ChangeNotifier {
         body: (raw['body'] as String?) ?? '',
       );
     }
-    final client = HttpClient()
-      ..connectionTimeout = timeout
-      ..findProxy = (_) => 'DIRECT';
+    final client =
+        HttpOverrides.runWithHttpOverrides(
+            () => HttpClient(),
+            _DirectOverrides(),
+          )
+          ..connectionTimeout = timeout
+          ..findProxy = (uri) {
+            final proxy = _proxy;
+            if (proxy == null || _running?.call() != true) return 'DIRECT';
+            return _po0Hosts.contains(uri.host) ? '$proxy; DIRECT' : proxy;
+          };
     try {
       final req = await client.openUrl(method, uri).timeout(timeout);
+      req.followRedirects = false;
       final resp = await req.close().timeout(timeout);
       final body = await resp.transform(utf8.decoder).join().timeout(timeout);
       return (status: resp.statusCode, body: body);
@@ -768,6 +899,7 @@ class Po0WhitelistService extends ChangeNotifier {
       entry.message = parsed.message;
       return;
     }
+    if (!_entries.contains(entry)) return;
     final addResp = await _callPo0(entry, add: true);
     final added = _parsePo0(addResp.status, addResp.body);
     if (!added.applied && !added.disabled) {
@@ -787,7 +919,7 @@ class Po0WhitelistService extends ChangeNotifier {
   }
 
   Future<void> _pollGgy(Po0WhitelistEntry entry) async {
-    final query = _pairedQuery(entry);
+    final query = childOf(entry.id, Po0WhitelistKind.ggyQuery);
     final remembered = _lastCidr[entry.id];
     if (query != null) {
       try {
@@ -806,15 +938,24 @@ class Po0WhitelistService extends ChangeNotifier {
         query.updatedAt = DateTime.now();
       }
     }
+    if (!_entries.contains(entry)) return;
     final resp = await _directRequest(
       'GET',
       Uri.parse(ggyUrl(entryBase(entry), entry.value, entry.slot)),
       _ggyTimeout,
     );
     final written = parseGgyWrite(resp.status, resp.body);
+    if (written.message.contains('(evicted ')) {
+      commonPrint.log(
+        'GGY ${entry.label}: ${written.message}',
+        logLevel: LogLevel.warning,
+      );
+    }
     entry.ip = written.cidr;
     entry.message = written.message;
-    if (written.cidr != null) _lastCidr[entry.id] = written.cidr!;
+    if (_entries.contains(entry) && written.cidr != null) {
+      _lastCidr[entry.id] = written.cidr!;
+    }
   }
 
   Future<void> _pollGgyQuery(Po0WhitelistEntry entry) async {
@@ -832,6 +973,10 @@ class Po0WhitelistService extends ChangeNotifier {
   }
 
   Future<void> _pollOne(Po0WhitelistEntry entry) async {
+    if (!_entries.contains(entry) ||
+        entry.kind == Po0WhitelistKind.ggyQuery && entry.parentId != null) {
+      return;
+    }
     entry.lastPolled = DateTime.now();
     try {
       switch (entry.kind) {
@@ -851,7 +996,7 @@ class Po0WhitelistService extends ChangeNotifier {
       entry.message = e.toString().replaceAll(entry.value, entry.label);
       entry.updatedAt = DateTime.now();
       commonPrint.log(
-        'po0 whitelist poll failed (${entry.label}): ${entry.message}',
+        'po0 whitelist poll failed (${entry.label}): ${e.runtimeType}',
         logLevel: LogLevel.warning,
       );
     }
@@ -866,3 +1011,5 @@ class Po0WhitelistService extends ChangeNotifier {
     }
   }
 }
+
+class _DirectOverrides extends HttpOverrides {}

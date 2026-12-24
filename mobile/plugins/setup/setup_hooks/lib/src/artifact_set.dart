@@ -10,8 +10,8 @@ import 'error.dart';
 final _log = Logger('artifact_set');
 
 const artifactsDir = 'libclash';
-const coreName = 'FlClashCore';
-const helperName = 'FlClashHelperService';
+const coreName = 'Po0ClashCore';
+const helperName = 'Po0ClashHelperService';
 const currentName = 'current';
 const manifestName = 'manifest.json';
 const _partialName = '.partial';

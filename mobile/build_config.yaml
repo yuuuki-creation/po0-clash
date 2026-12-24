@@ -1,4 +1,4 @@
 concord_dir: concord
-core_bundle_id: com.follow.clash.core
-product_name: FlClash
+core_bundle_id: io.github.yuuukicreation.po0clash.core
+product_name: po0-clash
 helper_dir: services/helper

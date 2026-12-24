@@ -559,6 +559,7 @@ enum PageLabel {
   resources,
   dns,
   usage,
+  whitelist,
 }
 
 enum RuleAction {

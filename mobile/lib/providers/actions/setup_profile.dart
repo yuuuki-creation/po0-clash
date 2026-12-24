@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/po0_whitelist.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/custom_profile_issues.dart';
@@ -63,8 +64,8 @@ class SetupProfileBuilder {
                 _ref.read(profileProvider(profileId))?.scriptId,
           )
         : Recipe(source: await _writeSource(setupState));
-    return source.withPatch(
-      recipePatchOf(
+    return source.withPatch([
+      ...recipePatchOf(
         PatchInputs(
           patchConfig: inputs.patchConfig,
           overrides: setupState.overrides,
@@ -80,8 +81,8 @@ class SetupProfileBuilder {
           ),
         ),
       ),
-      hostEffects: !_ref.read(isDeveloperBuildProvider),
-    );
+      ...Po0WhitelistService.instance.desktopPatch,
+    ], hostEffects: !_ref.read(isDeveloperBuildProvider));
   }
 
   /// A custom profile's proxies, groups and rules, or nothing without a

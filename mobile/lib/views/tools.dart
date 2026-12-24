@@ -7,7 +7,6 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/about.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/backup_and_restore.dart';
-import 'package:fl_clash/views/po0_whitelist.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/hotkey.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -68,7 +67,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     return generateSection(
       title: context.appLocalizations.coreGroup,
       items: [
-        const _Po0WhitelistItem(),
         const _NetworkItem(),
         const _DnsItem(),
         if (system.isAndroid) const _AccessItem(),
@@ -151,19 +149,6 @@ class _LocaleItem extends ConsumerWidget {
           : basicLocaleListResolution([
               currentLocale,
             ], AppLocalizations.supportedLocales),
-    );
-  }
-}
-
-class _Po0WhitelistItem extends StatelessWidget {
-  const _Po0WhitelistItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.dns),
-      title: const Text('po0 / ggy Whitelist'),
-      widget: const Po0WhitelistView(),
     );
   }
 }

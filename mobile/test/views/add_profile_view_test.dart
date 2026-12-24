@@ -167,7 +167,7 @@ void main() {
     await tester.tap(find.text(l10n.link));
     await tester.pumpAndSettle();
     await tester.enterText(
-      _field(l10n.link),
+      _field(l10n.profileOrNode),
       'trojan://pass@example.com:443#HK',
     );
     await tester.pump();
@@ -189,7 +189,10 @@ void main() {
     final l10n = currentAppLocalizations;
     await tester.tap(find.text(l10n.link));
     await tester.pumpAndSettle();
-    await tester.enterText(_field(l10n.link), 'https://example.com/sub');
+    await tester.enterText(
+      _field(l10n.profileOrNode),
+      'https://example.com/sub',
+    );
     await tester.enterText(_field(l10n.ageSecretKey), ' AGE-SECRET-KEY-1A ');
     await tester.pump();
     await tester.tap(find.text(l10n.submit));
@@ -212,7 +215,7 @@ void main() {
     await tester.tap(find.text(l10n.link));
     await tester.pumpAndSettle();
     await tester.enterText(
-      _field(l10n.link),
+      _field(l10n.profileOrNode),
       'wireguard://key@example.com:51820',
     );
     await tester.pump();

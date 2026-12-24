@@ -2,13 +2,9 @@
 
 [**English**](README_en.md)
 
-基于共享 Rust 核心（`crates/core`）与原版 [`mihomo`](https://github.com/MetaCubeX/mihomo) 构建的 macOS、Windows、Android 三端原生代理客户端，内置 `po0` 与 `ggy` 防火墙自动加白（源自 [`po0fw`](https://github.com/w0ven/po0fw)）。
+Windows、macOS 和 Android 共用 [FlClash](https://github.com/chen08209/FlClash) 和 Concord 核心，源码在 [mobile/](mobile/)。下方截图来自旧版。
 
-桌面端的界面照 Clash Verge Rev，Android 的界面照 FlClash。下面的截图是改版前的界面。
-
-- **macOS（`apps/macos`）**：Swift 外壳加 `WKWebView`，界面与 Windows 共用；另有状态栏快捷面板和全局快捷键。
-- **Windows（`apps/windows`）**：Tauri 2，界面用 React 与 MUI；系统托盘与全局快捷键。
-- **Android（`apps/android`）**：Kotlin + Jetpack Compose，Material 3 卡片网格、进程内 `libmihomo`、快捷设置磁贴与 Android TV Leanback 入口。
+在「配置」中选择「从链接导入」，可以粘贴订阅或节点链接。打开「加白」可添加和编辑 po0 或 GGY 账号。填入 GGY 流量查询链接后，列表会显示该账号的剩余流量。
 
 `po0-clash` 是独立应用（`io.github.yuuukicreation.po0clash`），拥有独立的安装标识、进程与服务名、数据目录和 `po0clash://` URL Scheme，可与官方 [FlClash](https://github.com/chen08209/FlClash) 同时安装、同时运行。
 

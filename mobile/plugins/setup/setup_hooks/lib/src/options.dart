@@ -21,8 +21,8 @@ class BuildConfig {
 
   static const _defaults = BuildConfig(
     concordDir: 'concord',
-    coreBundleId: 'com.follow.clash.core',
-    productName: 'FlClash',
+    coreBundleId: 'io.github.yuuukicreation.po0clash.core',
+    productName: 'po0-clash',
     helperDir: 'services/helper',
   );
 

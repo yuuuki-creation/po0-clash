@@ -47,7 +47,7 @@ void main() {
   }
 
   Map<String, String> set(String version) => {
-    'FlClashCore': source('FlClashCore', 'core-$version', executable: true),
+    'Po0ClashCore': source('Po0ClashCore', 'core-$version', executable: true),
     'libconcord_tsnet.so': source('libconcord_tsnet.so', 'library-$version'),
   };
 
@@ -56,17 +56,17 @@ void main() {
 
     expect(setDir(), published);
     expect(installed(), {
-      'FlClashCore': 'core-a',
+      'Po0ClashCore': 'core-a',
       'libconcord_tsnet.so': 'library-a',
       manifestName: allOf(
         contains('"coreSha256":"$coreSha256"'),
         contains(
-          '"files":["FlClashCore","libconcord_tsnet.so","$manifestName"]',
+          '"files":["Po0ClashCore","libconcord_tsnet.so","$manifestName"]',
         ),
       ),
     });
     if (!Platform.isWindows) {
-      final mode = File(p.join(published, 'FlClashCore')).statSync().mode;
+      final mode = File(p.join(published, 'Po0ClashCore')).statSync().mode;
       expect(mode & 0x49, 0x49);
     }
   });
@@ -75,7 +75,7 @@ void main() {
     await publishSet(dir, set('a'));
 
     expect(installed(), {
-      'FlClashCore': 'core-a',
+      'Po0ClashCore': 'core-a',
       'libconcord_tsnet.so': 'library-a',
     });
   });
@@ -89,19 +89,19 @@ void main() {
       // fails after the Core's.
       await expectLater(
         publishSet(dir, {
-          'FlClashCore': source('FlClashCore', 'core-b'),
+          'Po0ClashCore': source('Po0ClashCore', 'core-b'),
           'missing/libconcord_tsnet.so': source('lib', 'library-b'),
         }),
         throwsA(isA<FileSystemException>()),
       );
 
       expect(installed(), {
-        'FlClashCore': 'core-a',
+        'Po0ClashCore': 'core-a',
         'libconcord_tsnet.so': 'library-a',
       });
 
       await publishSet(dir, set('b'));
-      expect(installed()['FlClashCore'], 'core-b');
+      expect(installed()['Po0ClashCore'], 'core-b');
     },
   );
 
@@ -111,15 +111,15 @@ void main() {
     final published = await publishSet(dir, set('b'));
 
     expect(published, isNot(old));
-    expect(installed()['FlClashCore'], 'core-b');
-    expect(File(p.join(old, 'FlClashCore')).readAsStringSync(), 'core-a');
+    expect(installed()['Po0ClashCore'], 'core-b');
+    expect(File(p.join(old, 'Po0ClashCore')).readAsStringSync(), 'core-a');
   });
 
   test('an unchanged set writes nothing', () async {
     final published = await publishSet(dir, set('a'));
     final old = DateTime(2000);
     final current = File(p.join(dir, currentName))..setLastModifiedSync(old);
-    final core = File(p.join(published, 'FlClashCore'))
+    final core = File(p.join(published, 'Po0ClashCore'))
       ..setLastModifiedSync(old);
 
     expect(await publishSet(dir, set('a')), published);
@@ -132,7 +132,7 @@ void main() {
     await publishSet(dir, set('b'));
 
     expect(await publishSet(dir, set('a')), first);
-    expect(installed()['FlClashCore'], 'core-a');
+    expect(installed()['Po0ClashCore'], 'core-a');
   });
 
   group('a set that no longer holds what it was published with fails', () {
@@ -145,7 +145,7 @@ void main() {
           File(p.join(set, manifestName)).deleteSync(),
       if (!Platform.isWindows)
         'the Core without its execute bit': (set) =>
-            Process.runSync('chmod', ['644', p.join(set, 'FlClashCore')]),
+            Process.runSync('chmod', ['644', p.join(set, 'Po0ClashCore')]),
     };
     for (final MapEntry(key: damage, value: apply) in damages.entries) {
       test(damage, () async {
@@ -167,7 +167,7 @@ void main() {
     await publishSet(arm, set('b'));
 
     expect(setDir(), x64);
-    expect(installed()['FlClashCore'], 'core-a');
+    expect(installed()['Po0ClashCore'], 'core-a');
   });
 
   test('refuses an invalid Core SHA256', () {

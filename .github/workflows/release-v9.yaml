@@ -22,10 +22,13 @@ jobs:
       version: ${{ steps.resolve.outputs.version }}
       native_tag: ${{ steps.resolve.outputs.native_tag }}
     steps:
+      - uses: actions/checkout@v4
       - id: resolve
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           VERSION="${TAG#v}"
+          test "$TAG" = "v$(awk -F '[ +]' '/^version:/ {print $2}' mobile/pubspec.yaml)"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "native_tag=native-v${VERSION}" >> "$GITHUB_OUTPUT"
@@ -37,69 +40,58 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            config: src-tauri/tauri.windows.conf.json
-          - os: macos-15
-            target: aarch64-apple-darwin
-            config: src-tauri/tauri.macos.conf.json
-          - os: macos-15
-            target: x86_64-apple-darwin
-            config: src-tauri/tauri.macos.conf.json
+            platform: windows
+            arch: amd64
+          - os: macos-latest
+            platform: macos
+            arch: arm64
+          - os: macos-latest
+            platform: macos
+            arch: amd64
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-go@v5
         with:
-          version: 12.29.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: desktop/pnpm-lock.yaml
-
+          go-version: '1.27.3'
       - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
         with:
-          targets: ${{ matrix.target }}
-
-      - name: Install desktop dependencies
-        working-directory: desktop
-        run: pnpm install --frozen-lockfile
-
-      - name: Prepare sidecar and resources
-        working-directory: desktop
-        run: pnpm run prebuild ${{ matrix.target }}
-
-      - name: Build Tauri bundles and updater signatures
-        working-directory: desktop
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          flutter-version: '3.50.3'
+          cache: true
+      - name: Install Windows build tools
+        if: runner.os == 'Windows'
         run: |
-          rustup target add ${{ matrix.target }}
-          pnpm tauri build --target ${{ matrix.target }} --config ${{ matrix.config }}
-
-      - name: Collect desktop artifacts
-        shell: bash
-        env:
-          VERSION: ${{ needs.meta.outputs.version }}
-          TARGET: ${{ matrix.target }}
+          choco install nasm --no-progress -y
+          echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+      - name: Prepare Concord and Flutter
         run: |
-          mkdir -p dist-desktop
-          bundle="desktop/target/$TARGET/release/bundle"
-          find "$bundle" -type f \( -name '*.exe' -o -name '*.exe.sig' -o -name '*.dmg' \) \
-            -exec cp -v {} dist-desktop/ \;
-          if [[ "$TARGET" == *-apple-darwin ]]; then
-            arch="${TARGET%%-*}"
-            cp -v "$bundle/macos/po0-clash.app.tar.gz" "dist-desktop/po0-clash_${VERSION}_${arch}.app.tar.gz"
-            cp -v "$bundle/macos/po0-clash.app.tar.gz.sig" "dist-desktop/po0-clash_${VERSION}_${arch}.app.tar.gz.sig"
-          fi
-
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/cacert-2026-09-25.pem"
+          test "$(openssl dgst -sha256 -r "$bundle" | cut -d ' ' -f1)" = a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+          flutter pub get
+      - name: Configure Intel macOS
+        if: matrix.platform == 'macos' && matrix.arch == 'amd64'
+        run: |
+          rustup target add x86_64-apple-darwin
+          plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+      - name: Package po0-clash
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: dart tool/package.dart ${{ matrix.platform }} --arch ${{ matrix.arch }} --env stable --tag "$TAG"
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-${{ matrix.target }}
-          path: dist-desktop/*
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            mobile/dist/*.exe
+            mobile/dist/*.zip
+            mobile/dist/*.dmg
 
   android:
     needs: meta
@@ -132,6 +124,9 @@ jobs:
           flutter-version: '3.50.3'
           cache: true
 
+      - name: Install APK verification tools
+        run: sdkmanager "build-tools;36.0.0"
+
       - name: Fetch CA certificates for concord
         working-directory: mobile
         run: |
@@ -145,7 +140,10 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: |
           flutter pub get
-          flutter build apk --release --split-per-abi
+          flutter build apk --release --split-per-abi --dart-define=APP_ENV=stable --dart-define=RELEASE_TAG=${{ needs.meta.outputs.tag }}
+
+      - name: Verify po0-clash certificate and application ID
+        run: scripts/verify-android-signing.sh mobile/build/app/outputs/flutter-apk/*release.apk
 
       - name: Stage APKs with self-updater names
         shell: bash
@@ -172,11 +170,14 @@ jobs:
           path: all-artifacts
           merge-multiple: true
 
-      - name: Generate SHA256SUMS for Android self-updater
+      - name: Generate SHA256SUMS for self-updates
         shell: bash
         run: |
           VERSION="${{ needs.meta.outputs.version }}"
           cd all-artifacts
+          for suffix in android-{arm64,armv7,amd64}.apk macos-{arm64,amd64}.dmg windows-amd64-{setup.exe,portable.zip}; do
+            test -s "po0-clash-$VERSION-$suffix"
+          done
           sha256sum * > "po0-clash-${VERSION}-SHA256SUMS"
 
       - name: Render release notes
@@ -189,7 +190,7 @@ jobs:
             sed -e "s|@HEADLINE@|$1|" -e "s|@TAG@|$TAG|g" -e "s|@VERSION@|$VERSION|g" \
               docs/release-notes-v9.md > "$2"
           }
-          render "Unified desktop (Clash Verge Rev base) + Android (FlClash base) release." notes.md
+          render "Windows, macOS and Android now share the FlClash client." notes.md
           render "Mirror release for 7.x-8.x in-app update detection. Same builds as ${TAG}." notes-mirror.md
 
       - name: Publish primary release (Latest — notifies 6.x and 9.x+)
@@ -203,7 +204,7 @@ jobs:
             gh release edit "$TAG" --notes-file notes.md --latest
           else
             gh release create "$TAG" all-artifacts/* \
-              --title "po0-clash ${VERSION}" \
+              --target "$GITHUB_SHA" --title "po0-clash ${VERSION}" \
               --notes-file notes.md \
               --latest
           fi
@@ -220,15 +221,7 @@ jobs:
             gh release edit "$NATIVE_TAG" --notes-file notes-mirror.md
           else
             gh release create "$NATIVE_TAG" all-artifacts/* \
-              --title "po0-clash ${VERSION}" \
+              --target "$GITHUB_SHA" --title "po0-clash ${VERSION}" \
               --notes-file notes-mirror.md \
               --latest=false
           fi
-
-      - name: Update desktop Tauri silent updater manifest
-        working-directory: desktop
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          npm install --no-save @actions/github
-          node scripts/updater.mjs

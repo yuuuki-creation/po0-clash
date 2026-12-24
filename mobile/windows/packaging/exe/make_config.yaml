@@ -1,8 +1,8 @@
 script_template: inno_setup.iss
-app_id: 728B3532-C74B-4870-9068-BE70FE12A3E6
-app_name: FlClash
-publisher: chen08209
-publisher_url: https://github.com/concord-net/FlClash
-display_name: FlClash
-executable_name: FlClash.exe
+app_id: '{{67A8CFA2-EC79-4DD3-AB44-75CDD5C3B591}'
+app_name: po0-clash
+publisher: yuuuki-creation
+publisher_url: https://github.com/yuuuki-creation/po0-clash
+display_name: po0-clash
+executable_name: po0-clash.exe
 setup_icon_file: windows\runner\resources\app_icon.ico

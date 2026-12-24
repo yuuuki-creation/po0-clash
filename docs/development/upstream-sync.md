@@ -1,5 +1,17 @@
 # 同步上游
 
+## v9 三端客户端
+
+`mobile/` 的应用代码基于 [FlClash main 的 3bd22c49](https://github.com/chen08209/FlClash/commit/3bd22c49e67c1ae805a6278d102bd317435ad844)。Windows、macOS 和 Android 都从这里构建，工作流见 `.github/workflows/{ci,release}-v9.yaml`。同步时保留以下改动。
+
+- `lib/bootstrap.dart`、`lib/common/po0_*.dart`、`lib/providers/actions/setup_profile.dart` 负责迁移、加白和桌面直连。
+- `lib/views/{navigation,po0_whitelist,about,profiles/add}.dart`、`lib/enum/enum.dart`、`lib/common/l10n_labels.dart`、`arb/` 负责导航、表单和翻译。
+- `pubspec.yaml`、`build_config.yaml`、`lib/common/{constant,path,protocol,release_asset}.dart`、`lib/providers/actions/update.dart`、`plugins/setup/setup_hooks/`、`services/helper/`、`assets/images/` 和三端平台目录保留应用标识、图标、服务、安装与更新配置。
+- `android/app/build.gradle.kts` 引用仓库根目录的 `android/app/keystore.jks` 和 `android/signing.properties`。用 `scripts/verify-android-signing.sh` 核对包名和 v8.9.1 证书指纹。
+- 同步 `test/common/` 和 `test/views/` 中的加白、协议、安装包命名、导航与导入测试。
+
+## 仓库根目录的旧版客户端
+
 仓库保留了上游完整历史，`upstream` 远程指向 `https://github.com/chen08209/FlClash.git`。
 
 ```bash

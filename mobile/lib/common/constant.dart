@@ -19,13 +19,14 @@ const appName = 'po0-clash';
 /// something that needs root again.
 const suAccessGlowShown = false;
 
-const appHelperService = 'FlClashHelperService';
+const appHelperService = 'Po0ClashHelperService';
 const coreManifestName = 'manifest.json';
 const browserUa =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const packageName = 'io.github.yuuukicreation.po0clash';
+const packageName = 'com.follow.clash';
+const po0AppId = 'io.github.yuuukicreation.po0clash';
 final unixSocketPath = _privateSocketPath();
-final windowsPipeName = '\\\\.\\pipe\\FlClashCore_${_randomId()}';
+final windowsPipeName = '\\\\.\\pipe\\Po0ClashCore_${_randomId()}';
 const helperPort = 47890;
 const helperServiceKey =
     'SYSTEM\\CurrentControlSet\\Services\\$appHelperService';

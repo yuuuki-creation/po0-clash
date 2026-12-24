@@ -44,7 +44,7 @@ class AddProfileMenu extends ConsumerWidget {
     final res = await showNamedUrlsForm(
       context,
       title: appLocalizations.importFromLink,
-      urlLabel: appLocalizations.link,
+      urlLabel: appLocalizations.profileOrNode,
       batchTip: appLocalizations.batchLinkInputTip,
       urlValidator: (value) {
         if (value == null || value.isEmpty) {

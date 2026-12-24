@@ -4,8 +4,191 @@ import 'dart:io';
 import 'package:fl_clash/common/po0_whitelist.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/app_paths.dart';
+import '../helpers/core_compose.dart';
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('edits replace the saved entry in place and survive a reload', () async {
+    final root = await Directory.systemTemp.createTemp('whitelist');
+    addTearDown(() => root.delete(recursive: true));
+    await useAppPaths(root);
+    final service = Po0WhitelistService.instance;
+    await service.init(running: () => false);
+    for (final name in ['before', 'after']) {
+      await service.replaceEntries(
+        Po0WhitelistService.editedEntries(
+          service.entries,
+          id: 'same',
+          kind: Po0WhitelistKind.po0,
+          name: name,
+          rawValue: 'pgnfw_$name',
+          slot: 3,
+          intervalSecs: 41,
+        ),
+      );
+    }
+    await service.reloadFromDisk();
+    final entry = service.entries.single;
+    expect(entry.name, 'after');
+    expect(entry.value, 'pgnfw_after');
+    expect(entry.slot, 3);
+    expect(entry.intervalSecs, 41);
+    await service.removeEntry('same');
+    await service.reloadFromDisk();
+    expect(service.entries, isEmpty);
+  });
+
+  if (Platform.isMacOS || Platform.isWindows) {
+    composedTest(
+      'desktop routes whitelist calls through an authenticated direct listener',
+      () async {
+        final root = await Directory.systemTemp.createTemp('whitelist');
+        addTearDown(() => root.delete(recursive: true));
+        await useAppPaths(root);
+        final service = Po0WhitelistService.instance;
+        await service.init(running: () => false);
+        final result = await composedByCore(
+          {
+            'rules': ['MATCH,REJECT'],
+          },
+          service.desktopPatch,
+          inbounds: false,
+        );
+        final listener = (result['listeners'] as List).single;
+        expect(listener['listen'], '127.0.0.1');
+        expect(listener['proxy'], 'DIRECT');
+        expect(listener['users'], hasLength(1));
+        expect(
+          result['tun']['route-exclude-address'],
+          contains('124.221.69.228/32'),
+        );
+        expect(result['rules'].last, 'MATCH,REJECT');
+      },
+    );
+  }
+
   const base = 'https://www.guguyun.com/cany_tencentecs';
+
+  test('GGY edits keep the parent and its own traffic link across restart', () {
+    List<Po0WhitelistEntry> save(
+      List<Po0WhitelistEntry> entries,
+      String id,
+      String key,
+    ) => Po0WhitelistService.editedEntries(
+      entries,
+      id: id,
+      kind: Po0WhitelistKind.ggy,
+      name: key,
+      rawValue: '$base/firewall/whitelist?token=w$id',
+      query: '$base/firewall/whitelist/query?token=q$id',
+      traffic: '$base/traffic/query?token=t$key',
+      slot: 2,
+    );
+    final initial = save(save([], '1', 'a'), '2', 'b');
+    expect(() => save(initial, '1', 'b'), throwsStateError);
+    final updated = save(initial, '1', 'c');
+    final loaded = (jsonDecode(jsonEncode(updated)) as List)
+        .map((e) => Po0WhitelistEntry.fromJson(e)!)
+        .toList();
+    Po0WhitelistService.groupLegacy(loaded);
+    expect(loaded.where((e) => e.parentId == null).map((e) => e.name), [
+      'c',
+      'b',
+    ]);
+    expect(loaded.where((e) => e.parentId == '1').map((e) => e.value), [
+      'q1',
+      'tc',
+    ]);
+    expect(loaded.first.slot, 2);
+    expect(loaded.last.effectiveIntervalSecs, 60);
+    expect(loaded.first.effectiveIntervalSecs, 11);
+  });
+
+  test('legacy traffic is grouped only when unambiguous', () {
+    final parent = Po0WhitelistEntry(
+      id: 'a',
+      name: '',
+      value: 'w',
+      kind: Po0WhitelistKind.ggy,
+      base: '$base/firewall/whitelist',
+    );
+    final traffic = Po0WhitelistEntry(
+      id: 't',
+      name: '',
+      value: 't',
+      kind: Po0WhitelistKind.ggyTraffic,
+      base: '$base/traffic/query',
+    );
+    final other = Po0WhitelistEntry(
+      id: 'b',
+      name: '',
+      value: 'x',
+      kind: Po0WhitelistKind.ggy,
+      base: parent.base,
+    );
+    Po0WhitelistService.groupLegacy([parent, other, traffic]);
+    expect(traffic.parentId, isNull);
+    Po0WhitelistService.groupLegacy([parent, traffic]);
+    expect(traffic.parentId, 'a');
+  });
+
+  test('rejects the wrong provider, po0 slot or interval', () {
+    for (final (raw, slot, seconds) in [
+      ('$base/firewall/whitelist?token=test', 0, 5),
+      ('pgnfw_test', 5, 5),
+      ('pgnfw_test', 1, 4),
+    ]) {
+      expect(
+        () => Po0WhitelistService.editedEntries(
+          [],
+          id: '1',
+          name: 'a',
+          kind: Po0WhitelistKind.po0,
+          rawValue: raw,
+          slot: slot,
+          intervalSecs: seconds,
+        ),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test('remaining quota handles unlimited, missing and exhausted plans', () {
+    expect(
+      const Po0TrafficUsage(
+        unlimited: true,
+        totalGb: 1,
+        remainingGb: 1,
+      ).fraction,
+      isNull,
+    );
+    expect(
+      const Po0TrafficUsage(unlimited: false, totalGb: 1).fraction,
+      isNull,
+    );
+    expect(
+      const Po0TrafficUsage(
+        unlimited: false,
+        totalGb: 0,
+        remainingGb: 0,
+      ).fraction,
+      isNull,
+    );
+    expect(
+      const Po0TrafficUsage(unlimited: false, totalGb: 10, usedGb: 11).fraction,
+      0,
+    );
+    expect(
+      const Po0TrafficUsage(
+        unlimited: false,
+        totalGb: 10,
+        remainingGb: 3,
+      ).fraction,
+      .3,
+    );
+  });
 
   test('ggy links are recognized by path', () {
     final whitelist = Po0WhitelistService.parseSecret(

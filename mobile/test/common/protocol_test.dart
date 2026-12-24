@@ -23,7 +23,7 @@ void main() {
         'NoDisplay=true\n'
         'Exec="/home/me/Apps/FlClash.AppImage" %u\n'
         'MimeType=x-scheme-handler/clash;x-scheme-handler/clashmeta;'
-        'x-scheme-handler/flclash;\n',
+        'x-scheme-handler/po0clash;\n',
       );
     });
 
@@ -33,7 +33,7 @@ void main() {
         linuxUrlHandlerDesktopId,
         'x-scheme-handler/clash',
         'x-scheme-handler/clashmeta',
-        'x-scheme-handler/flclash',
+        'x-scheme-handler/po0clash',
       ]);
     });
 

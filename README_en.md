@@ -2,13 +2,9 @@
 
 [**简体中文**](README.md)
 
-A native proxy client for macOS, Windows, and Android built on a shared Rust core (`crates/core`) and stock [`mihomo`](https://github.com/MetaCubeX/mihomo), with built-in `po0` and `ggy` firewall auto-whitelist ([`po0fw`](https://github.com/w0ven/po0fw)).
+Windows, macOS and Android share the [FlClash](https://github.com/chen08209/FlClash) client and Concord core in [mobile/](mobile/). The screenshots below show an earlier version.
 
-The desktop interface follows Clash Verge Rev and the Android interface follows FlClash. The screenshots below show the interface before that change.
-
-- **macOS (`apps/macos`)**: a Swift shell with a `WKWebView` that shares its interface with Windows, plus a menu bar panel and global hotkeys.
-- **Windows (`apps/windows`)**: Tauri 2 with a React and MUI interface, system tray, and global hotkeys.
-- **Android (`apps/android`)**: Kotlin and Jetpack Compose with a Material 3 card grid, in-process `libmihomo`, Quick Settings tile, and Android TV Leanback entrance.
+Use the link import form in Profiles for subscriptions and node links. In Whitelist, add or edit a po0 or GGY account. Include its GGY traffic query link to see the remaining data in the list.
 
 `po0-clash` is a standalone app (`io.github.yuuukicreation.po0clash`) with its own installer ID, process and service names, data directory, and `po0clash://` URL scheme. It installs and runs side by side with official [FlClash](https://github.com/chen08209/FlClash).
 
