@@ -1,0 +1,8 @@
+## Tunables
+
+| Item | Value | Basis | Citation or derivation |
+|---|---|---|---|
+| `api::control::mitm::PAGE_LIMIT` | 64 | O | Summaries a `mitm.query` page returns (`crates/api/src/control/mitm.rs:167-176`); the host asks for the next page with `before` set to `next`, so the size trades round trips against the records each page carries. A page is one API message of at most `proto::MAX_REPLY` = 1 GiB (`crates/proto/src/lib.rs:21`). An estimate, not a bound: were a summary's URL and path each as long as a request head hyper's HTTP/1.1 reader accepts (`TEXT_LIMIT`, 417792 B), 64 summaries would take about 51 MiB and 100 about 80 MiB. A summary's other fields (`crates/mitm/src/capture/wire.rs:18`) and the counts beside the page (`facets`, `unmatched`, `rate`, `crates/mitm/src/capture/query.rs:265-306`), which grow with the capture, fall outside that estimate, so the count does not bound a page's bytes. |
+| `api::control::mitm::TEXT_LIMIT` | 417792 | C | The longest URL the capture holds is a request head hyper 1.12.0 accepts, at most DEFAULT_MAX_BUFFER_SIZE (`src/proto/h1/io.rs:23`); a longer `text` or filter value can match no field. |
+| `api::watch::DEFAULT_INTERVAL_MS` | 1000 | B | Default traffic sample period 1000 ms equals mihomo's /traffic ticker `time.NewTicker(time.Second)` (`hub/route/server.go:386`) and /connections default interval 1000 (`hub/route/connections.go:37`). |
+| `api::watch::PROXY_DEBOUNCE` | 250 ms | B | sing-box pushes the group table to its GUI host at most every urlTestPushMinInterval = 250 ms (`daemon/started_service.go:40`, applied after each change at `:558-563`). |

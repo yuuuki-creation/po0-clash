@@ -1,0 +1,7 @@
+# Tests depend on these bytes; a Windows checkout with core.autocrlf must not turn them into CRLF.
+crates/config/tests/golden/* text eol=lf
+crates/config/tests/data/modules/* text eol=lf
+crates/group/data/public-suffix/* -text
+Cargo.lock text eol=lf
+schema/*.json text eol=lf
+vendor/** -text

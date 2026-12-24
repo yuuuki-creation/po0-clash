@@ -1,0 +1,30 @@
+*filter
+:concord-input - [0:0]
+:concord-forward - [0:0]
+-A concord-input -p tcp -m tcp --dport 4321 -m conntrack ! --ctstate DNAT -j REJECT --reject-with tcp-reset
+-A concord-input -i tun7 -j ACCEPT
+-A concord-forward -i tun7 -j ACCEPT
+-A concord-forward -o tun7 -j ACCEPT
+-I INPUT -j concord-input
+-I FORWARD -j concord-forward
+COMMIT
+*nat
+:concord-prerouting - [0:0]
+:concord-routed - [0:0]
+:concord-take - [0:0]
+:concord-dns - [0:0]
+:concord-local - [0:0]
+:concord-output - [0:0]
+-A concord-local -d ::1/128 -j RETURN
+-A concord-local -d fd07::/64 -j RETURN
+-A concord-local -d fe80::/10 -j RETURN
+-A concord-local -d ff00::/8 -j RETURN
+-A concord-local -p tcp -j REDIRECT --to-ports 4321
+-A concord-prerouting -i tun7 -j RETURN
+-A concord-prerouting -g concord-routed
+-A concord-routed -g concord-take
+-A concord-take -g concord-local
+-A concord-output -o tun7 -p tcp -j REDIRECT --to-ports 4321
+-I OUTPUT -j concord-output
+-I PREROUTING -j concord-prerouting
+COMMIT

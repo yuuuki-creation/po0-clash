@@ -51,11 +51,11 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12.29.0
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
           cache-dependency-path: desktop/pnpm-lock.yaml
 
@@ -69,7 +69,7 @@ jobs:
 
       - name: Prepare sidecar and resources
         working-directory: desktop
-        run: pnpm prebuild --target ${{ matrix.target }}
+        run: pnpm run prebuild ${{ matrix.target }}
 
       - name: Build Tauri bundles and updater signatures
         working-directory: desktop
@@ -102,13 +102,30 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r28c
+          link-to-sdk: true
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.50.3'
           cache: true
 
       - name: Build Android APKs
         working-directory: mobile
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: |
           flutter pub get
           flutter build apk --release --split-per-abi

@@ -1,0 +1,453 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Every push to main keeps its result; a newer push to a pull request replaces the older run.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The release budget in bytes for the desktop binary, `concord`.
+  CORE_MAX_BYTES: 40000000
+
+jobs:
+  lint:
+    name: Lint
+    # A private repository pays for its Actions minutes, so it runs the checks only when started by hand.
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: ./.github/actions/go
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        with:
+          tool: cargo-deny@0.20.2
+
+      - name: Check commit messages
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ "$EVENT" = push ] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            range="$PUSH_BEFORE..$GITHUB_SHA"
+          else
+            range="-1 $GITHUB_SHA"
+          fi
+          # shellcheck disable=SC2086
+          cargo run --locked -p xtask -- check-commits $range
+
+      - name: Check format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # The workspace build turns these features on, so only a crate built alone goes without them.
+      - name: Clippy crates without their optional features
+        run: |
+          for crate in concord-common concord-engine concord-mitm; do
+            cargo clippy -p "$crate" --no-default-features --all-targets --locked -- -D warnings
+          done
+
+      - name: Check documentation
+        run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+      - name: Check crate layers
+        run: cargo run --locked -p xtask -- check-layers
+
+      - name: Check generated schema
+        run: cargo run --locked -p xtask -- schema --check
+
+      - name: Check that the interop job has every peer
+        run: cargo run --locked -p xtask -- check-interop-peers
+
+      - name: Check dependencies
+        run: cargo deny check
+
+      - name: Check the vendored crates against advisories
+        run: cargo run --locked -p xtask -- check-vendor-advisories
+
+      - name: Check fuzz targets
+        run: cargo check --locked --manifest-path fuzz/Cargo.toml
+
+      - name: Check that no tracked file changed
+        run: git diff --exit-code
+
+  test:
+    name: Test
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: ./.github/actions/go
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Run tests
+        run: cargo test --workspace --locked
+
+      - name: Test crates without their optional features
+        run: |
+          for crate in concord-common concord-engine concord-mitm; do
+            cargo test -p "$crate" --no-default-features --locked
+          done
+
+      # check-go skips without go, so a job without it fails here instead.
+      - name: Check the Go half of concord-tsnet
+        run: |
+          go version
+          cargo run --locked -p xtask -- check-go
+
+      # They create TUN interfaces, which takes root and a network namespace of their own; one at a time, since the
+      # tests of a binary share that namespace's routes and rules.
+      - name: Run the TUN tests that need root
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo unshare -n
+        run: |
+          cargo test --locked -p concord-tun --test teardown --test addresses -- --ignored --test-threads=1
+          cargo test --locked -p concord-engine --lib engine::tun_tests:: -- --ignored --test-threads=1
+
+      - name: Load ifb and netem
+        uses: ./.github/actions/netem
+
+      - name: Run the kernel-peer TCP tests
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo unshare -n
+        run: >-
+          cargo test --locked -p concord-tun -p concord-proxy --test kernel_peer --test stack_kernel_peer --
+          --ignored --test-threads=1
+
+      - name: Check that no tracked file changed
+        run: git diff --exit-code
+
+  vendor:
+    name: Vendored crates
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Test vendored h2 and its upstream suite
+        run: cargo run --locked -p xtask -- test-h2
+
+      - name: Test the other vendored crates
+        run: cargo run --locked -p xtask -- test-vendor
+
+      - name: Check that no file changed or appeared
+        run: |
+          git status --porcelain --ignored -- vendor
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+          test -z "$(git status --porcelain --ignored -- vendor)"
+
+  release:
+    name: Release build
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: ./.github/actions/go
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install CA certificates
+        uses: ./.github/actions/ca-bundle
+
+      # Elsewhere a Tailscale library that does not build is only a warning; the two release builds fail on it.
+      - name: Build release core
+        env:
+          CONCORD_TSNET_REQUIRED: 1
+          CFLAGS: -DNDEBUG
+          CXXFLAGS: -DNDEBUG
+        run: cargo build --release --locked -p concord-desktop
+
+      - name: Check binary size
+        run: cargo run --locked -p xtask -- check-size target/release/concord "$CORE_MAX_BYTES"
+
+      - name: Check that no tracked file changed
+        run: git diff --exit-code -- . ':!assets/ca-certificates.crt'
+
+  easytier:
+    name: EasyTier library
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: ./.github/actions/go
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          workspaces: |
+            .
+            plugins/easytier
+
+      - name: Install protoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        with:
+          tool: cargo-deny@0.20.2
+
+      # EasyTier is loaded from its own library, which is what keeps it out of the core's size.
+      - name: Check that the core does not link EasyTier
+        run: |
+          tree=$(cargo tree --locked -p concord-desktop -p concord-android -p concord-ios -e normal,build --prefix none)
+          if grep -E '^easytier-(core|proto) ' <<<"$tree"; then
+            exit 1
+          fi
+
+      - name: Check format
+        working-directory: plugins/easytier
+        run: cargo fmt --check
+
+      - name: Clippy
+        working-directory: plugins/easytier
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Check dependencies
+        working-directory: plugins/easytier
+        run: cargo deny check
+
+      - name: Run the library's tests
+        working-directory: plugins/easytier
+        run: cargo test --locked
+
+      - name: Run nodes through the built library
+        run: |
+          cargo build --locked --lib --manifest-path plugins/easytier/Cargo.toml
+          CONCORD_EASYTIER_LIB="$PWD/plugins/easytier/target/debug/libconcord_easytier.so" \
+            cargo test --locked -p concord-proxy --lib \
+            easytier::tests:: -- --ignored --test-threads=1
+
+      - name: Check that no tracked file changed
+        run: git diff --exit-code
+
+  interop:
+    name: Interop
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: ./.github/actions/go
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Fetch mihomo
+        uses: ./.github/actions/mihomo
+
+      - name: Fetch gost
+        uses: ./.github/actions/gost
+
+      - name: Fetch Xray
+        uses: ./.github/actions/xray
+
+      - name: Fetch sing-box
+        uses: ./.github/actions/sing-box
+
+      # hysteria_talks_to_the_reference_server needs a server built from the Hysteria v1 core, which mihomo does
+      # not provide and this job does not build.
+      - name: Run the interop tests
+        run: >-
+          cargo test --locked -p concord-proxy --test interop --
+          --ignored --skip hysteria_talks_to_the_reference_server
+
+      - name: Run the server interop tests with mihomo's clients
+        run: cargo test --locked -p concord-engine --test server_interop -- --ignored
+
+      - name: Run the server interop tests with sing-box's clients
+        run: cargo test --locked -p concord-engine --test singbox_interop -- --ignored
+
+      - name: Compare the controller with mihomo's
+        run: cargo test --locked -p concord-desktop --test controller -- --ignored
+
+      - name: Run the OpenSSH interop test
+        run: |
+          if [ ! -x /usr/sbin/sshd ]; then
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server
+          fi
+          export CONCORD_SSHD=/usr/sbin/sshd CONCORD_SSH_KEYGEN=/usr/bin/ssh-keygen
+          cargo test --locked -p concord-proxy --lib ssh::tests::talks_to_openssh -- --ignored --exact
+
+  macos:
+    name: macOS
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: ./.github/actions/go
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run tests
+        run: cargo test --workspace --locked
+
+  android:
+    name: Android (${{ matrix.target }})
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # The three ABIs FlClash's `cargoCore` builds, with the clang prefix and CMake ABI it gives each.
+      matrix:
+        include:
+          - target: aarch64-linux-android
+            clang: aarch64-linux-android
+            abi: arm64-v8a
+            # The release `libconcord.so` budget in bytes, matching the desktop binary's.
+            budget: 40000000
+          - target: armv7-linux-androideabi
+            clang: armv7a-linux-androideabi
+            abi: armeabi-v7a
+          - target: x86_64-linux-android
+            clang: x86_64-linux-android
+            abi: x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: ./.github/actions/go
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Set up the NDK
+        uses: ./.github/actions/android-ndk
+        with:
+          target: ${{ matrix.target }}
+          clang: ${{ matrix.clang }}
+          abi: ${{ matrix.abi }}
+
+      - name: Clippy
+        run: >-
+          cargo clippy --workspace --all-targets --locked --target ${{ matrix.target }} --
+          -D warnings -A clippy::missing_const_for_thread_local
+
+      # The fat-LTO release build takes minutes, so only the main ABI checks its budget on every change;
+      # `platforms.yaml` checks the other two weekly.
+      - name: Install CA certificates
+        if: matrix.budget
+        uses: ./.github/actions/ca-bundle
+
+      - name: Build release libconcord.so
+        if: matrix.budget
+        env:
+          CONCORD_TSNET_REQUIRED: 1
+          CFLAGS: -DNDEBUG
+          CXXFLAGS: -DNDEBUG
+        run: cargo build --release --locked --target ${{ matrix.target }} -p concord-android
+
+      - name: Check library size
+        if: matrix.budget
+        run: >-
+          cargo run --locked -p xtask --
+          check-size target/${{ matrix.target }}/release/libconcord.so ${{ matrix.budget }}
+
+  windows:
+    name: Windows clippy
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: ./.github/actions/go
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # BoringSSL's x86_64 assembly needs NASM; CMake, MSVC and LLVM come with the image.
+      - name: Install NASM
+        shell: bash
+        run: |
+          choco install nasm --no-progress -y > /dev/null
+          printf '%s\n' 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          printf '%s\n' 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings

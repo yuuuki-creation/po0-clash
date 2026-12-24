@@ -1,0 +1,43 @@
+name: kernel-peer
+
+# The kernel-peer TCP tests' wider matrix: 64 MiB transfers, a heavier impairment and five rounds of each, too slow
+# for every change. Every pull request runs the narrow one in ci.yaml's test job.
+on:
+  schedule:
+    - cron: "43 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  kernel-peer:
+    name: Kernel-peer TCP
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Load ifb and netem
+        uses: ./.github/actions/netem
+
+      # sudo resets the environment, so the switch has to be kept by name.
+      - name: Run the kernel-peer TCP tests
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=CONCORD_KERNEL_PEER_EXTENDED unshare -n
+          CONCORD_KERNEL_PEER_EXTENDED: "1"
+        run: >-
+          cargo test --locked -p concord-tun -p concord-proxy --test kernel_peer --test stack_kernel_peer --
+          --ignored --test-threads=1

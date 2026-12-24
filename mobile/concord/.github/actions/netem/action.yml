@@ -1,0 +1,17 @@
+name: netem
+description: >-
+  Loads the ifb and sch_netem modules the kernel-peer TCP tests shape a TUN interface with, installing the
+  kernel's extra modules package where the runner image leaves them out.
+
+runs:
+  using: composite
+  steps:
+    - name: Load ifb and sch_netem
+      shell: bash
+      run: |
+        if ! sudo modprobe -a ifb sch_netem; then
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
+          sudo modprobe -a ifb sch_netem
+        fi
+        tc -V

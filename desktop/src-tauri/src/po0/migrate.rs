@@ -381,15 +381,23 @@ fn read_flutter_config_json(flutter_dir: &Path) -> Option<Value> {
 
     #[cfg(target_os = "macos")]
     {
-        let output = std::process::Command::new("defaults")
-            .args(["read", dirs::APP_ID, "flutter.config"])
-            .output()
-            .ok()?;
-        if output.status.success()
-            && let Ok(raw) = String::from_utf8(output.stdout)
-            && let Ok(cfg) = serde_json::from_str::<Value>(raw.trim())
-        {
-            return Some(cfg);
+        if let Some(home) = ::dirs::home_dir() {
+            let plist = home
+                .join("Library")
+                .join("Preferences")
+                .join(format!("{}.plist", dirs::APP_ID));
+            if plist.is_file()
+                && let Ok(output) = std::process::Command::new("plutil")
+                    .args(["-convert", "json", "-o", "-"])
+                    .arg(&plist)
+                    .output()
+                && output.status.success()
+                && let Ok(root) = serde_json::from_slice::<Value>(&output.stdout)
+                && let Some(raw) = root.get("flutter.config").and_then(Value::as_str)
+                && let Ok(cfg) = serde_json::from_str::<Value>(raw)
+            {
+                return Some(cfg);
+            }
         }
     }
 

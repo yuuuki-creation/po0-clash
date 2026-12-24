@@ -1,0 +1,39 @@
+# A workspace of its own: EasyTier's dependency tree stays out of Concord's lockfile and feature
+# unification, and only building this library needs protoc.
+[workspace]
+exclude = ["vendor/easytier-proto"]
+
+[package]
+name = "concord-easytier"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "The EasyTier node library Concord loads on demand"
+
+[lib]
+name = "concord_easytier"
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+concord-easytier-abi = { path = "../../crates/easytier-abi" }
+# EasyTier is not on crates.io; this is the revision mihomo's easytier-go embeds.
+easytier-core = { git = "https://github.com/EasyTier/EasyTier", rev = "2abb1676b475947e46c527b57acc5f296cb48482", default-features = false, features = ["aes-gcm", "chacha20", "dhcp-ipv4", "proxy-smoltcp-stack", "tcp-hole-punch"] }
+easytier-proto = { git = "https://github.com/EasyTier/EasyTier", rev = "2abb1676b475947e46c527b57acc5f296cb48482", default-features = false, features = ["core"] }
+anyhow = "1"
+async-trait = "0.1"
+tokio = { version = "1.54.1", default-features = false, features = ["rt-multi-thread", "net", "time", "io-util", "macros", "sync"] }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[patch."https://github.com/EasyTier/EasyTier"]
+easytier-proto = { path = "vendor/easytier-proto" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true

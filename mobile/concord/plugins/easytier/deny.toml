@@ -1,0 +1,79 @@
+[graph]
+all-features = false
+
+[advisories]
+ignore = [
+  # easytier-core formats timestamps for its management API with chrono; there is no maintained
+  # release to move to.
+  { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, a direct dependency of easytier-core and easytier-proto" },
+  # The AVX-512 backend of 4.1.3 compiles only on nightly, Concord pins a stable toolchain, and the
+  # x-only multiplication x25519-dalek uses is unaffected.
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 via x25519-dalek 2.0.1 (easytier-core): AVX-512 is nightly-only in 4.1.3 and x25519 is unaffected" },
+  # easytier-core @2abb1676 pins hickory-proto 0.25 and calls it only to read the `[dns]` table of
+  # its TOML config (config/dns.rs `compile_dns`, from config/toml.rs:601; Concord renders no `[dns]`)
+  # and to key a map by `LowerName` (gateway/magic_dns/records.rs, written only by the native
+  # `easytier` crate, which is not linked). It never decodes, encodes or DNSSEC-validates a message
+  # from the network; peer hostnames arrive as protobuf strings. The DNS module is Concord's own
+  # hickory-proto 0.26.
+  { id = "RUSTSEC-2026-0118", reason = "hickory-proto 0.25 (NSEC3 closest-encloser proof): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0119", reason = "hickory-proto 0.25 (O(n^2) name compression when encoding): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0487", reason = "hickory-proto 0.25 (SVCB alpn text-form panic): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0489", reason = "hickory-proto 0.25 (SVCB quoted-value text-form panic): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0490", reason = "hickory-proto 0.25 (zone-file lexer long-token panic): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0491", reason = "hickory-proto 0.25 (header record-count memory amplification when decoding): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0504", reason = "hickory-proto 0.25 (inverted NSEC3 comparison): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0505", reason = "hickory-proto 0.25 (NSEC3 owner zone not checked): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0511", reason = "hickory-proto 0.25 (NXDOMAIN for an empty non-terminal): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0512", reason = "hickory-proto 0.25 (unrelated signed RRset accepted): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0530", reason = "hickory-proto 0.25 (parent-side NSEC at a zone cut): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0531", reason = "hickory-proto 0.25 (child-side NSEC as no-DS proof): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0532", reason = "hickory-proto 0.25 (parent-side NSEC3 at a zone cut): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0549", reason = "hickory-proto 0.25 (NSEC3 NODATA at the apex): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0550", reason = "hickory-proto 0.25 (unsigned NSEC/NSEC3 in a proof): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2026-0551", reason = "hickory-proto 0.25 (non-IN records marked secure): easytier-core never handles network DNS messages" },
+  { id = "RUSTSEC-2024-0384", reason = "instant: unmaintained, reached through easytier-core's reed-solomon-erasure -> lru 0.7 -> parking_lot 0.11 with no maintained release to move to" },
+]
+
+[licenses]
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "GPL-3.0-or-later",
+  "ISC",
+  "LGPL-3.0-only",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+
+# The EasyTier crates name their license with `license-file` only.
+[[licenses.clarify]]
+crate = "easytier-core"
+expression = "LGPL-3.0-only"
+license-files = [{ path = "../LICENSE", hash = 0xdb3c2abe }]
+
+[[licenses.clarify]]
+crate = "easytier-proto"
+expression = "LGPL-3.0-only"
+license-files = [{ path = "LICENSE", hash = 0xdb3c2abe }]
+
+[bans]
+multiple-versions = "allow"
+deny = [
+  # aws-lc-fips-sys declares the OpenSSL license and FIPS mode has no use here.
+  { name = "aws-lc-fips-sys" },
+  { name = "serde_yml" },
+  { name = "serde_yaml" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = ["https://github.com/EasyTier/EasyTier"]

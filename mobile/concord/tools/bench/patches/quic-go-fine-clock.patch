@@ -1,0 +1,67 @@
+diff --git a/internal/monotime/counter_arm64.go b/internal/monotime/counter_arm64.go
+new file mode 100644
+index 0000000..b413775
+--- /dev/null
++++ b/internal/monotime/counter_arm64.go
+@@ -0,0 +1,5 @@
++package monotime
++
++func counter() uint64
++
++func counterFrequency() uint64
+diff --git a/internal/monotime/counter_arm64.s b/internal/monotime/counter_arm64.s
+new file mode 100644
+index 0000000..8d602e0
+--- /dev/null
++++ b/internal/monotime/counter_arm64.s
+@@ -0,0 +1,11 @@
++#include "textflag.h"
++
++TEXT ·counter(SB),NOSPLIT,$0-8
++	MRS	CNTVCT_EL0, R0
++	MOVD	R0, ret+0(FP)
++	RET
++
++TEXT ·counterFrequency(SB),NOSPLIT,$0-8
++	MRS	CNTFRQ_EL0, R0
++	MOVD	R0, ret+0(FP)
++	RET
+diff --git a/internal/monotime/time.go b/internal/monotime/time.go
+index eda61dc..1458b16 100644
+--- a/internal/monotime/time.go
++++ b/internal/monotime/time.go
+@@ -11,7 +11,7 @@ import (
+ // The absolute value doesn't matter, but it should be in the past,
+ // so that every timestamp obtained with Now() is non-zero,
+ // even on systems with low timer resolutions (e.g. Windows).
+-var start = time.Now().Add(-time.Hour)
++var base, freq = counter(), counterFrequency()
+ 
+ // A Time represents an instant in monotonic time.
+ // Times can be compared using the comparison operators, but the specific
+@@ -21,7 +21,8 @@ type Time int64
+ 
+ // Now returns the current monotonic time.
+ func Now() Time {
+-	return Time(time.Since(start).Nanoseconds())
++	d := counter() - base
++	return Time(uint64(time.Hour) + d/freq*1e9 + d%freq*1e9/freq)
+ }
+ 
+ // Sub returns the duration t-t2. If the result exceeds the maximum (or minimum)
+@@ -64,7 +65,7 @@ func (t Time) ToTime() time.Time {
+ 	if t.IsZero() {
+ 		return time.Time{}
+ 	}
+-	return start.Add(time.Duration(t))
++	return time.Now().Add(t.Sub(Now()))
+ }
+ 
+ // Since returns the time elapsed since t. It is shorthand for Now().Sub(t).
+@@ -86,5 +87,5 @@ func FromTime(t time.Time) Time {
+ 	if t.IsZero() {
+ 		return 0
+ 	}
+-	return Time(t.Sub(start).Nanoseconds())
++	return Now().Add(time.Until(t))
+ }

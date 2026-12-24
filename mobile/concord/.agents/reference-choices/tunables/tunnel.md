@@ -1,0 +1,31 @@
+## Tunables
+
+| Item | Value | Basis | Citation or derivation |
+|---|---|---|---|
+| `tunnel::route::DNS_TIMEOUT` | 5 s | B | mihomo DefaultDNSTimeout = time.Second * 5 (`component/resolver/resolver.go:38`), the default DNS request timeout; same value. |
+| `tunnel::runtime::OWNER_CACHE_CAPACITY` | 256 | B | sing-box caches process lookups in a 256-entry LRU keyed by network, source and destination, misses included (`route/router.go:203`, `route/process_cache.go:13-36`); same size, same key. |
+| `tunnel::runtime::OWNER_LIFETIME` | 200 ms | B | sing-box gives a process-cache entry a 200 ms lifetime (`route/router.go:204`); same value. |
+| `tunnel::smart::MAX_ATTEMPTS` | 5 | B | Analogue: vernesong/mihomo Alpha `6a80483` bounds smart-group dial rounds at `maxRetries = 5` (`adapter/outboundgroup/smart.go:56`, loop at `:259`, running three single-node attempts then two parallel batches); Concord tries members sequentially up to 5 attempts within `DIAL_TIMEOUT` (5 s), which also matches the most `RTO_FLOOR` (1 s) attempts that fit in one dial. |
+| `tunnel::sniff::dispatcher::FIRST_BYTE_WAIT` | 1 s | B | mihomo gives the first sniff byte its own 1 s deadline (`component/sniffer/dispatcher.go:226`); same value. |
+| `tunnel::sniff::dispatcher::MAX_SNIFF_BUFFER` | 65536 | B | mihomo maxSniffBufferSize = 64 * 1024 (`component/sniffer/dispatcher.go:27`); same value. |
+| `tunnel::sniff::dispatcher::READ_CHUNK` | 4096 | B | mihomo sniffs through a bufio.Reader (`common/net/bufconn.go:22`), whose defaultBufSize = 4096 (Go `bufio/bufio.go:19`); same read size. |
+| `tunnel::sniff::dispatcher::SNIFF_WAIT` | 1 s | B | mihomo shares a fresh 1 s deadline across candidates after the first byte (`component/sniffer/dispatcher.go:238`); same value. |
+| `tunnel::sniff::quic::MAX_CRYPTO_STREAM_OFFSET` | 65536 | B | mihomo maxCryptoStreamOffset = 64 KiB, a resource policy sharing the TCP sniff budget (`component/sniffer/quic_sniffer.go:40`, comment `:31-39`); same value. |
+| `tunnel::sniff::quic::QUIC_WAIT` | 3 s | B | mihomo quicWaitConn = time.Second * 3 (`component/sniffer/quic_sniffer.go:29`); same value. |
+| `tunnel::sniff::skip_list::CAPACITY` | 128 | B | mihomo sniff skip list lru.WithSize 128 (`component/sniffer/dispatcher.go:329`); same value. |
+| `tunnel::sniff::skip_list::FAILURES_BEFORE_SKIP` | 5 | B | mihomo skips sniffing a destination once its failure count > 5 (`component/sniffer/dispatcher.go:141`); same threshold. |
+| `tunnel::sniff::skip_list::MAX_AGE` | 600 s | B | mihomo sniff skip list lru.WithAge 600 seconds (`component/sniffer/dispatcher.go:329`); same value. |
+| `tunnel::table::RATE_WINDOW` | 1 s | B | mihomo computes per-second traffic from a 1 s ticker (`tunnel/statistic/manager.go:116`); same 1 s rate window. |
+| `tunnel::table::REPORT_INTERVAL` | 1 s | B | Traffic report tick, 1 s, as mihomo's statistic manager samples traffic every second (`tunnel/statistic/manager.go:116`); same period. |
+| `tunnel::tcp::DIAL_TIMEOUT` | 5 s | B | mihomo DefaultTCPTimeout = 5 * time.Second (`component/dialer/dialer.go:22`), the TCP dial context at `tunnel/tunnel.go:574`; same value. |
+| `tunnel::tcp::FIRST_BYTES_MAX` | 4096 | B | mihomo peeks first bytes through bufio.NewReader (`common/net/bufconn.go:22`), Go defaultBufSize = 4096 (`bufio/bufio.go:19`); same size. |
+| `tunnel::tcp::FIRST_BYTES_WINDOW` | 200 ms | B | mihomo peeks the client with a 200 * time.Millisecond read deadline while routing and dialing (`tunnel/tunnel.go:548`); same value. |
+| `tunnel::udp::ASSOCIATE_TIMEOUT` | 5 s | B | mihomo DefaultUDPTimeout = DefaultTCPTimeout = 5 s (`component/dialer/dialer.go:22-23`), the UDP dial context at `tunnel/tunnel.go:467`; same value. |
+| `tunnel::udp::MAX_FLOWS` | 16384 | B | sing-tun's UDP NAT holds UDPNATMax flows, 16384 by default (`stack_go.go:114`, `udp_nat.go:119`), evicting the oldest; same value. |
+| `tunnel::udp::OVERFLOW_CAPACITY` | 128 | B | mihomo senderCapacity = 128 (`tunnel/tunnel.go:37`), the per-session PacketSender channel capacity; same value. |
+| `tunnel::udp::PENDING_CAPACITY` | 128 | B | mihomo senderCapacity = 128 (`tunnel/tunnel.go:37`), the per-session PacketSender channel capacity; same value. |
+| `tunnel::udp::batch::BATCH_DATAGRAMS` | 64 | C | Equals the TUN driver's read batch `RX_BATCH` = 64 (`crates/tun/src/stack/driver.rs::RX_BATCH`, sing-tun goReadBatch `stack_go_profile_default.go:14`): a round holds no more datagrams of one session than one read can bring, so the cap never splits a round. |
+| `tunnel::udp::idle::QUERY_IDLE` | 10 s | B | sing-box `v1.15.0-alpha.13` (`824dbcf`) ProtocolTimeouts gives DNS, NTP and STUN 10 s (`constant/timeout.go:29-32`), by port 53, 123 and 3478 (`:22-25`) unless a sniffed protocol says otherwise (`route/route.go:507-519`, `route/splice.go:303-315`); same values. Also a session's idle until its first flow binds, which follows its creation with no wait between. |
+| `tunnel::udp::idle::QUIC_IDLE` | 30 s | B | sing-box `v1.15.0-alpha.13` (`824dbcf`) ProtocolTimeouts gives QUIC and DTLS 30 s (`constant/timeout.go:33-34`): QUIC by port 443 (`:26`) or its sniffer (`common/sniff/quic.go:306`), DTLS only by its sniffer's record check (`common/sniff/dtls.go:11-31`, in the default packet sniffers at `route/route.go:33-41`); same value. Concord applies the DTLS check to a flow's first datagram whether or not sniffing is configured, and QUIC to a flow its QUIC sniffer identified. |
+| `tunnel::udp::idle::UDP_IDLE` | 300 s | B | sing-box `v1.15.0-alpha.13` (`824dbcf`) UDPTimeout = 5 * time.Minute (`constant/timeout.go:12`), the NAT idle of a connection whose protocol has no entry in ProtocolTimeouts; same value. mihomo keeps every UDP session 60 s (`tunnel/tunnel.go:63`). A session shared by several flows keeps the longest idle of any flow bound to it since it was made. |
+| `tunnel::usage::MAX_ENTRIES` | 32768 | O | Bounds what a host that does not collect costs: 32,768 keys of app, host and exit names of tens of bytes each, with their counters, stay within a few MiB. It does not bound a reply, which `usage.take` cuts to the room the request leaves (`crates/rpc/src/envelope.rs`, `result_room`); past the cap the bytes are kept by direction alone (`crates/tunnel/src/usage.rs:17`). |

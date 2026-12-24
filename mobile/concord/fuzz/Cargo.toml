@@ -1,0 +1,147 @@
+[package]
+name = "concord-fuzz"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+publish = false
+repository = "https://github.com/concord-net/concord"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+concord-config = { path = "../crates/config" }
+concord-inbound = { path = "../crates/inbound", features = ["fuzzing"] }
+concord-netstack = { path = "../crates/netstack", features = ["fuzzing"] }
+concord-proxy = { path = "../crates/proxy", features = ["fuzzing"] }
+concord-rules = { path = "../crates/rules" }
+concord-tls = { path = "../crates/tls", features = ["fuzzing"] }
+concord-transport = { path = "../crates/transport", features = ["fuzzing"] }
+concord-tunnel = { path = "../crates/tunnel", features = ["fuzzing"] }
+
+[workspace]
+
+# The workspace's own patches for what the targets link, so they run the code the core ships.
+[patch.crates-io]
+boring = { path = "../vendor/boring" }
+cpufeatures = { path = "../vendor/cpufeatures" }
+gotatun = { path = "../vendor/gotatun" }
+h2 = { path = "../vendor/h2" }
+h3 = { path = "../vendor/h3" }
+h3-quinn = { path = "../vendor/h3-quinn" }
+mio = { path = "../vendor/mio" }
+quinn = { path = "../vendor/quinn" }
+quinn-proto = { path = "../vendor/quinn-proto" }
+rustls = { path = "../vendor/rustls" }
+shadowsocks = { path = "../vendor/shadowsocks" }
+tokio = { path = "../vendor/tokio" }
+
+[[bin]]
+name = "config_raw"
+path = "fuzz_targets/config_raw.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "profile_load"
+path = "fuzz_targets/profile_load.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "share_link"
+path = "fuzz_targets/share_link.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "rule_line"
+path = "fuzz_targets/rule_line.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "rule_binary"
+path = "fuzz_targets/rule_binary.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "tls_record_read"
+path = "fuzz_targets/tls_record_read.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "xhttp_server_parse"
+path = "fuzz_targets/xhttp_server_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "netstack_tcp"
+path = "fuzz_targets/netstack_tcp.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "netstack_frag"
+path = "fuzz_targets/netstack_frag.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "sniff_stream"
+path = "fuzz_targets/sniff_stream.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "sniff_quic"
+path = "fuzz_targets/sniff_quic.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "hpack_decode"
+path = "fuzz_targets/hpack_decode.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "client_hello"
+path = "fuzz_targets/client_hello.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "hello_records"
+path = "fuzz_targets/hello_records.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "mux_session"
+path = "fuzz_targets/mux_session.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "inbound_head"
+path = "fuzz_targets/inbound_head.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "server_head"
+path = "fuzz_targets/server_head.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "server_head_sealed"
+path = "fuzz_targets/server_head_sealed.rs"
+test = false
+doc = false

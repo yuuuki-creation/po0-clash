@@ -1,0 +1,40 @@
+name: sing-box
+description: >-
+  Fetches the sing-box release `.agents/reference-choices.md` names as the reference, pinned by hash per
+  architecture, and sets CONCORD_SINGBOX to it.
+
+runs:
+  using: composite
+  steps:
+    - name: Cache sing-box
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/sing-box-dl
+        key: sing-box-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/sing-box/action.yml') }}
+
+    - name: Fetch sing-box
+      shell: bash
+      env:
+        SINGBOX_VERSION: 1.15.0-alpha.13
+        SINGBOX_SHA256_X64: bfc39f643a5ecc1b702c5723ff662e61dde813f12b3af0d0cfce4f629ff74047
+        SINGBOX_SHA256_ARM64: 6347b1405ec7e1b02fbed77f3b9ae12ba494cc3eb9f47c4adb6877c807a64bf5
+      run: |
+        case "$(uname -m)" in
+          x86_64) arch=amd64 sum=$SINGBOX_SHA256_X64 ;;
+          aarch64) arch=arm64 sum=$SINGBOX_SHA256_ARM64 ;;
+          *) echo "no pinned sing-box for $(uname -m)" >&2; exit 1 ;;
+        esac
+        name=sing-box-$SINGBOX_VERSION-linux-$arch
+        download=$RUNNER_TEMP/sing-box-dl/$name.tar.gz
+        if [ ! -f "$download" ]; then
+          mkdir -p "$RUNNER_TEMP/sing-box-dl"
+          curl -fsSL --retry 3 -o "$download" \
+            "https://github.com/SagerNet/sing-box/releases/download/v$SINGBOX_VERSION/$name.tar.gz"
+        fi
+        echo "$sum  $download" | sha256sum -c -
+        dir=$RUNNER_TEMP/sing-box
+        mkdir -p "$dir"
+        tar -xzf "$download" -C "$dir" --strip-components=1 "$name/sing-box"
+        "$dir/sing-box" version
+        echo "CONCORD_SINGBOX=$dir/sing-box" >> "$GITHUB_ENV"
