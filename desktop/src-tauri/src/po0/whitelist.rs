@@ -539,7 +539,7 @@ async fn call_po0(entry: &WhitelistEntryRecord, add: bool) -> Result<(u16, Strin
             base
         };
         match send_direct(method.clone(), &url, timeout).await {
-            Ok((status, body)) if status >= 500 || status == 429 => {
+            Ok((status, _body)) if status >= 500 || status == 429 => {
                 last_err = format!("HTTP {status}");
             }
             Ok(resp) => {
