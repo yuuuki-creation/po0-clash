@@ -76,7 +76,9 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm tauri build --target ${{ matrix.target }} --config ${{ matrix.config }}
+        run: |
+          rustup target add ${{ matrix.target }}
+          pnpm tauri build --target ${{ matrix.target }} --config ${{ matrix.config }}
 
       - name: Collect desktop artifacts
         shell: bash
