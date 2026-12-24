@@ -1,6 +1,31 @@
 import 'package:fl_clash/common/po0_whitelist.dart';
 import 'package:flutter/material.dart';
 
+String _kindLabel(Po0WhitelistKind kind) => switch (kind) {
+  Po0WhitelistKind.po0 => 'po0',
+  Po0WhitelistKind.ggy => 'ggy whitelist',
+  Po0WhitelistKind.ggyQuery => 'ggy query',
+  Po0WhitelistKind.ggyTraffic => 'ggy traffic',
+};
+
+String _gb(double value) {
+  final text = value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  return '$text GB';
+}
+
+String _trafficText(Po0TrafficUsage usage) {
+  final used = usage.usedGb;
+  if (usage.unlimited) {
+    return used == null
+        ? 'Traffic: unlimited'
+        : 'Traffic: unlimited (${_gb(used)} used)';
+  }
+  final total = usage.totalGb ?? 0;
+  final remaining = usage.remainingGb;
+  final left = remaining == null ? '' : ' (${_gb(remaining)} left)';
+  return 'Traffic: ${_gb(used ?? 0)} / ${_gb(total)}$left';
+}
+
 class Po0WhitelistView extends StatefulWidget {
   const Po0WhitelistView({super.key});
 
@@ -97,7 +122,7 @@ class _Po0WhitelistViewState extends State<Po0WhitelistView> {
             controller: _valueController,
             decoration: const InputDecoration(
               labelText: 'Token or URL',
-              hintText: 'pgnfw_... or https://www.guguyun.com/f/whitelist?token=...',
+              hintText: 'pgnfw_... or a ggy whitelist / query / traffic link',
               border: OutlineInputBorder(),
             ),
           ),
@@ -154,15 +179,22 @@ class _Po0WhitelistViewState extends State<Po0WhitelistView> {
               ListTile(
                 title: Text(
                   entry.name.isNotEmpty
-                      ? '${entry.name} (${entry.kind.name.toUpperCase()})'
-                      : '${entry.label} (${entry.kind.name.toUpperCase()})',
+                      ? '${entry.name} (${_kindLabel(entry.kind)})'
+                      : '${entry.label} (${_kindLabel(entry.kind)})',
                 ),
-                subtitle: Text(
-                  [
-                    entry.label,
-                    if (entry.ip != null) 'IP: ${entry.ip}',
-                    if (entry.message != null) entry.message!,
-                  ].join(' — '),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        entry.label,
+                        if (entry.ip != null) 'IP: ${entry.ip}',
+                        if (entry.message != null) entry.message!,
+                      ].join(' — '),
+                    ),
+                    if (entry.traffic != null)
+                      Text(_trafficText(entry.traffic!)),
+                  ],
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),

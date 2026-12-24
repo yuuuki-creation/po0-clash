@@ -198,7 +198,12 @@ async fn migrate_from_native(core_dir: &Path, settings_path: &Path) -> Result<bo
 
     let mut wl_entries = Vec::new();
     for entry in native.whitelist.entries {
-        if let Some((kind, key, parsed_slot)) = parse_secret(&entry.value, entry.kind) {
+        if let Some(parsed) = parse_secret(&entry.value, entry.kind) {
+            let slot = match parsed.kind {
+                WhitelistKind::Po0 => entry.slot.or(parsed.slot),
+                WhitelistKind::Ggy => parsed.slot,
+                WhitelistKind::GgyQuery | WhitelistKind::GgyTraffic => None,
+            };
             wl_entries.push(WhitelistEntryRecord {
                 id: if entry.id.is_empty() {
                     nanoid::nanoid!(10)
@@ -206,14 +211,15 @@ async fn migrate_from_native(core_dir: &Path, settings_path: &Path) -> Result<bo
                     entry.id
                 },
                 name: entry.name,
-                value: key,
-                kind,
-                slot: entry.slot.or(parsed_slot),
+                value: parsed.value,
+                kind: parsed.kind,
+                slot,
                 interval_secs: if entry.interval_secs == 0 {
                     5
                 } else {
                     entry.interval_secs
                 },
+                base: parsed.base,
             });
         }
     }
@@ -335,30 +341,34 @@ async fn migrate_from_flutter(flutter_dir: &Path) -> Result<bool> {
             {
                 let token = item.get("token").and_then(Value::as_str).unwrap_or_default();
                 let name = item.get("name").and_then(Value::as_str).unwrap_or_default();
-                for (kind, key, slot) in parse_many_secrets(token, hint) {
-                    if !entries.iter().any(|e: &WhitelistEntryRecord| e.kind == kind && e.value == key) {
+                for parsed in parse_many_secrets(token, hint) {
+                    if !entries.iter().any(|e: &WhitelistEntryRecord| {
+                        e.kind == parsed.kind && e.value == parsed.value
+                    }) {
                         entries.push(WhitelistEntryRecord {
                             id: nanoid::nanoid!(10),
                             name: name.to_owned(),
-                            value: key,
-                            kind,
-                            slot,
+                            value: parsed.value,
+                            kind: parsed.kind,
+                            slot: parsed.slot,
                             interval_secs: interval,
+                            base: parsed.base,
                         });
                     }
                 }
             }
         }
         if let Some(tokens_str) = props.get("tokens").and_then(Value::as_str) {
-            for (kind, key, slot) in parse_many_secrets(tokens_str, Some(WhitelistKind::Po0)) {
-                if !entries.iter().any(|e| e.kind == kind && e.value == key) {
+            for parsed in parse_many_secrets(tokens_str, Some(WhitelistKind::Po0)) {
+                if !entries.iter().any(|e| e.kind == parsed.kind && e.value == parsed.value) {
                     entries.push(WhitelistEntryRecord {
                         id: nanoid::nanoid!(10),
                         name: String::new(),
-                        value: key,
-                        kind,
-                        slot,
+                        value: parsed.value,
+                        kind: parsed.kind,
+                        slot: parsed.slot,
                         interval_secs: interval,
+                        base: parsed.base,
                     });
                 }
             }

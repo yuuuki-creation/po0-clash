@@ -18,8 +18,69 @@ const _po0ApiPath = '/api/firewall/';
 const _ggyEndpoint = 'https://www.guguyun.com/f/whitelist';
 const _storeFileName = 'po0_whitelist.json';
 const _ggyIntervalSecs = 11;
+const _ggyTrafficIntervalSecs = 60;
+const _ggyTimeout = Duration(seconds: 10);
 
-enum Po0WhitelistKind { po0, ggy }
+enum Po0WhitelistKind { po0, ggy, ggyQuery, ggyTraffic }
+
+typedef Po0ParsedSecret = ({
+  Po0WhitelistKind kind,
+  String value,
+  int? slot,
+  String? base,
+});
+
+class Po0TrafficUsage {
+  final bool unlimited;
+  final double? usedGb;
+  final double? totalGb;
+  final double? remainingGb;
+
+  const Po0TrafficUsage({
+    required this.unlimited,
+    this.usedGb,
+    this.totalGb,
+    this.remainingGb,
+  });
+}
+
+class Po0GgyListed {
+  final String cidr;
+  final int? slot;
+
+  const Po0GgyListed({required this.cidr, this.slot});
+}
+
+class Po0GgyQuerySnapshot {
+  final int count;
+  final int limit;
+  final List<Po0GgyListed> listed;
+
+  const Po0GgyQuerySnapshot({
+    required this.count,
+    required this.limit,
+    required this.listed,
+  });
+
+  String summary() {
+    final items = listed
+        .map(
+          (item) => item.slot == null
+              ? item.cidr
+              : '${item.cidr} (slot ${item.slot})',
+        )
+        .join(', ');
+    final usage = limit > 0 ? '$count/$limit: ' : '';
+    return '$usage$items';
+  }
+}
+
+class Po0GgyWrite {
+  final String? cidr;
+  final String message;
+
+  const Po0GgyWrite({required this.cidr, required this.message});
+}
 
 class Po0WhitelistEntry {
   final String id;
@@ -28,12 +89,14 @@ class Po0WhitelistEntry {
   final Po0WhitelistKind kind;
   final int? slot;
   final int intervalSecs;
+  final String? base;
 
   bool? ok;
   String? ip;
   String? message;
   DateTime? updatedAt;
   DateTime? lastPolled;
+  Po0TrafficUsage? traffic;
 
   Po0WhitelistEntry({
     required this.id,
@@ -42,6 +105,7 @@ class Po0WhitelistEntry {
     required this.kind,
     this.slot,
     this.intervalSecs = 5,
+    this.base,
   });
 
   String get label {
@@ -49,8 +113,11 @@ class Po0WhitelistEntry {
     return '$head…';
   }
 
-  int get effectiveIntervalSecs =>
-      kind == Po0WhitelistKind.ggy ? _ggyIntervalSecs : intervalSecs.clamp(5, 3600);
+  int get effectiveIntervalSecs => switch (kind) {
+    Po0WhitelistKind.po0 => intervalSecs.clamp(5, 3600),
+    Po0WhitelistKind.ggy || Po0WhitelistKind.ggyQuery => _ggyIntervalSecs,
+    Po0WhitelistKind.ggyTraffic => _ggyTrafficIntervalSecs,
+  };
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -59,29 +126,40 @@ class Po0WhitelistEntry {
         'kind': kind.name,
         if (slot != null) 'slot': slot,
         'intervalSecs': effectiveIntervalSecs,
+        if (base != null) 'base': base,
       };
 
   static Po0WhitelistEntry? fromJson(Map<String, dynamic> json) {
     final rawValue = (json['value'] as String? ?? '').trim();
     if (rawValue.isEmpty) return null;
-    final kindStr = (json['kind'] as String? ?? '').toLowerCase();
-    final hint = kindStr == 'ggy' ? Po0WhitelistKind.ggy : Po0WhitelistKind.po0;
+    final kindStr = (json['kind'] as String? ?? '').trim();
+    final hint = Po0WhitelistKind.values.firstWhere(
+      (kind) => kind.name == kindStr,
+      orElse: () => Po0WhitelistKind.po0,
+    );
     final parsed = Po0WhitelistService.parseSecret(rawValue, hint: hint);
     if (parsed == null) return null;
+    final kind = Po0WhitelistService._isBareKey(rawValue) ? hint : parsed.kind;
     final rawSlot = json['slot'];
-    final slot = rawSlot is int && rawSlot >= 0 && rawSlot <= 4
+    final storedSlot = rawSlot is int && rawSlot >= 0 && rawSlot <= 255
         ? rawSlot
-        : parsed.slot;
+        : null;
     final rawInterval = json['intervalSecs'];
+    final rawBase = (json['base'] as String?)?.trim();
     return Po0WhitelistEntry(
       id: (json['id'] as String? ?? '').isEmpty
           ? DateTime.now().microsecondsSinceEpoch.toString()
           : json['id'] as String,
       name: (json['name'] as String? ?? '').trim(),
       value: parsed.value,
-      kind: parsed.kind,
-      slot: parsed.kind == Po0WhitelistKind.po0 ? slot : null,
+      kind: kind,
+      slot: switch (kind) {
+        Po0WhitelistKind.po0 ||
+        Po0WhitelistKind.ggy => storedSlot ?? parsed.slot,
+        Po0WhitelistKind.ggyQuery || Po0WhitelistKind.ggyTraffic => null,
+      },
       intervalSecs: rawInterval is int ? rawInterval : 5,
+      base: rawBase == null || rawBase.isEmpty ? parsed.base : rawBase,
     );
   }
 }
@@ -93,6 +171,7 @@ class Po0WhitelistService extends ChangeNotifier {
 
   bool _enabled = false;
   final List<Po0WhitelistEntry> _entries = [];
+  final Map<String, String> _lastCidr = {};
   Timer? _timer;
   bool _polling = false;
   int _po0HostIndex = 0;
@@ -100,53 +179,106 @@ class Po0WhitelistService extends ChangeNotifier {
   bool get enabled => _enabled;
   List<Po0WhitelistEntry> get entries => List.unmodifiable(_entries);
 
-  static ({Po0WhitelistKind kind, String value, int? slot})? parseSecret(
-    String raw, {
-    Po0WhitelistKind? hint,
-  }) {
-    final text = raw.trim();
-    if (text.isEmpty) return null;
-    if (text.startsWith(_po0Prefix) &&
-        text.length > _po0Prefix.length &&
-        !RegExp(r'[\s,|;、@]').hasMatch(text)) {
-      return (kind: Po0WhitelistKind.po0, value: text, slot: null);
-    }
+  static bool _isPo0Token(String value) =>
+      value.length > _po0Prefix.length &&
+      value.startsWith(_po0Prefix) &&
+      !RegExp(r'[\s,|;、@]').hasMatch(value);
+
+  static bool _isBareKey(String value) =>
+      value.isNotEmpty &&
+      !RegExp(r'\s').hasMatch(value) &&
+      !value.contains('://') &&
+      !value.contains(RegExp(r'[?#/\\]'));
+
+  static Po0ParsedSecret? _parsePo0Url(String text) {
     final po0Idx = text.indexOf(_po0ApiPath);
-    if (po0Idx >= 0) {
-      final rest = text.substring(po0Idx + _po0ApiPath.length);
-      final qIdx = rest.indexOf('?');
-      final pathPart = qIdx >= 0 ? rest.substring(0, qIdx) : rest;
-      final keySegment = pathPart.split('/').first;
-      final key = Uri.decodeComponent(keySegment);
-      if (key.startsWith(_po0Prefix) && key.length > _po0Prefix.length) {
-        int? slot;
-        if (qIdx >= 0) {
-          final params = Uri.splitQueryString(rest.substring(qIdx + 1));
-          final parsed = int.tryParse(params['slot'] ?? '');
-          if (parsed != null && parsed >= 0 && parsed <= 4) {
-            slot = parsed;
-          }
-        }
-        return (kind: Po0WhitelistKind.po0, value: key, slot: slot);
+    if (po0Idx < 0) return null;
+    final rest = text.substring(po0Idx + _po0ApiPath.length);
+    final qIdx = rest.indexOf('?');
+    final pathPart = qIdx >= 0 ? rest.substring(0, qIdx) : rest;
+    final keySegment = pathPart.split('/').first;
+    final key = Uri.decodeComponent(keySegment);
+    if (!_isPo0Token(key)) return null;
+    int? slot;
+    if (qIdx >= 0) {
+      final params = Uri.splitQueryString(rest.substring(qIdx + 1));
+      final parsed = int.tryParse(params['slot'] ?? '');
+      if (parsed != null && parsed >= 0 && parsed <= 4) {
+        slot = parsed;
       }
     }
-    if (text.contains('guguyun.com')) {
-      final uri = Uri.tryParse(text);
-      final token = uri?.queryParameters['token']?.trim() ?? '';
-      if (token.isNotEmpty) {
-        return (kind: Po0WhitelistKind.ggy, value: token, slot: null);
+    return (kind: Po0WhitelistKind.po0, value: key, slot: slot, base: null);
+  }
+
+  static Po0ParsedSecret? _parseGgyUrl(String text) {
+    final uri = Uri.tryParse(text);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    final kind = switch (segments) {
+      [_, 'firewall', 'whitelist'] => Po0WhitelistKind.ggy,
+      [_, 'firewall', 'whitelist', 'query'] => Po0WhitelistKind.ggyQuery,
+      [_, 'traffic', 'query'] => Po0WhitelistKind.ggyTraffic,
+      ['f', 'whitelist'] => Po0WhitelistKind.ggy,
+      _ => null,
+    };
+    if (kind == null) return null;
+    final token = uri.queryParameters['token'] ?? '';
+    final at = token.lastIndexOf('@');
+    final key = at >= 0 ? token.substring(0, at) : token;
+    if (key.isEmpty || RegExp(r'\s').hasMatch(key)) return null;
+    final tokenSlot = at >= 0 ? int.tryParse(token.substring(at + 1)) : null;
+    final paramSlot = int.tryParse(uri.queryParameters['slot'] ?? '');
+    final slot = paramSlot ?? tokenSlot;
+    final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    return (
+      kind: kind,
+      value: key,
+      slot: slot != null && slot >= 0 && slot <= 255 ? slot : null,
+      base: '${uri.scheme}://${uri.authority}$path',
+    );
+  }
+
+  static Po0ParsedSecret? _parseLegacyGgyUrl(String text) {
+    if (!text.contains('guguyun.com')) return null;
+    final idx = text.indexOf('?');
+    if (idx < 0) return null;
+    for (final pair in text.substring(idx + 1).split('&')) {
+      if (!pair.startsWith('token=')) continue;
+      final token = pair.substring('token='.length);
+      if (token.isEmpty) return null;
+      try {
+        return (
+          kind: Po0WhitelistKind.ggy,
+          value: Uri.decodeComponent(token),
+          slot: null,
+          base: null,
+        );
+      } on FormatException {
+        return null;
       }
-    }
-    if (hint == Po0WhitelistKind.ggy &&
-        !RegExp(r'\s').hasMatch(text) &&
-        !text.contains('://') &&
-        !text.contains(RegExp(r'[?#/\\]'))) {
-      return (kind: Po0WhitelistKind.ggy, value: text, slot: null);
     }
     return null;
   }
 
-  static List<({Po0WhitelistKind kind, String value, int? slot})> parseManySecrets(
+  static Po0ParsedSecret? parseSecret(String raw, {Po0WhitelistKind? hint}) {
+    final text = raw.trim();
+    if (text.isEmpty) return null;
+    if (_isPo0Token(text)) {
+      return (kind: Po0WhitelistKind.po0, value: text, slot: null, base: null);
+    }
+    final po0 = _parsePo0Url(text);
+    if (po0 != null) return po0;
+    final ggy = _parseGgyUrl(text);
+    if (ggy != null) return ggy;
+    final legacy = _parseLegacyGgyUrl(text);
+    if (legacy != null) return legacy;
+    if (hint != null && hint != Po0WhitelistKind.po0 && _isBareKey(text)) {
+      return (kind: Po0WhitelistKind.ggy, value: text, slot: null, base: null);
+    }
+    return null;
+  }
+
+  static List<Po0ParsedSecret> parseManySecrets(
     String raw, {
     Po0WhitelistKind? hint,
   }) {
@@ -155,8 +287,167 @@ class Po0WhitelistService extends ChangeNotifier {
     return raw
         .split(RegExp(r'[\s,|;、]+'))
         .map((part) => parseSecret(part, hint: hint))
-        .whereType<({Po0WhitelistKind kind, String value, int? slot})>()
+        .whereType<Po0ParsedSecret>()
         .toList();
+  }
+
+  static String entryBase(Po0WhitelistEntry entry) =>
+      entry.base ?? _ggyEndpoint;
+
+  static String linkScope(String base) {
+    final uri = Uri.tryParse(base);
+    if (uri == null || uri.host.isEmpty) return base;
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty);
+    final first = segments.isEmpty ? '' : segments.first;
+    return '${uri.scheme}://${uri.authority}/$first';
+  }
+
+  static String ggyUrl(String base, String key, int? slot) {
+    final token = Uri.encodeComponent(key);
+    return slot == null
+        ? '$base?token=$token'
+        : '$base?token=$token&slot=$slot';
+  }
+
+  static (int, int)? _parseCidr(String text) {
+    final parts = text.split('/');
+    if (parts.length != 2) return null;
+    final prefix = int.tryParse(parts[1]);
+    if (prefix == null || prefix < 0 || prefix > 32) return null;
+    final octets = parts[0].split('.');
+    if (octets.length != 4) return null;
+    var addr = 0;
+    for (final part in octets) {
+      final value = int.tryParse(part);
+      if (value == null || value < 0 || value > 255) return null;
+      addr = (addr << 8) | value;
+    }
+    return (addr, prefix);
+  }
+
+  static bool cidrCovers(String outer, String inner) {
+    final parsedOuter = _parseCidr(outer);
+    final parsedInner = _parseCidr(inner);
+    if (parsedOuter == null || parsedInner == null) return outer == inner;
+    if (parsedOuter.$2 > parsedInner.$2) return false;
+    final mask = parsedOuter.$2 == 0
+        ? 0
+        : (0xFFFFFFFF << (32 - parsedOuter.$2)) & 0xFFFFFFFF;
+    return (parsedOuter.$1 & mask) == (parsedInner.$1 & mask);
+  }
+
+  /// A rotating entry only writes when its exit left the list; a slot entry also writes while
+  /// the exit sits in the rotating pool, and leaves it alone once it is pinned to any slot.
+  static bool needsWrite(
+    int? slot,
+    String? remembered,
+    List<Po0GgyListed> listed,
+  ) {
+    if (remembered == null) return true;
+    final covering = listed
+        .where((item) => cidrCovers(item.cidr, remembered))
+        .toList();
+    if (covering.isEmpty) return true;
+    if (slot == null) return false;
+    final inOwnSlot = covering.any((item) => item.slot == slot);
+    final pinned = covering.any((item) => item.slot != null);
+    return !(inOwnSlot || pinned);
+  }
+
+  static Map<String, dynamic> _parseGgyRoot(int status, String body) {
+    final root = _tryJsonMap(body);
+    if (root == null) {
+      throw HttpException(
+        'HTTP $status: ${body.substring(0, body.length > 120 ? 120 : body.length)}',
+      );
+    }
+    final apiStatus = (root['status'] ?? '200').toString();
+    if (status < 200 || status >= 300 || apiStatus != '200') {
+      throw HttpException(
+        (root['msg'] ?? root['message'] ?? 'HTTP $status').toString(),
+      );
+    }
+    return root;
+  }
+
+  static Po0GgyQuerySnapshot parseGgyQuery(int status, String body) {
+    final root = _parseGgyRoot(status, body);
+    final data = root['data'];
+    if (data is! Map) {
+      throw const FormatException('Unexpected ggy query response');
+    }
+    final listed = <Po0GgyListed>[];
+    final entries = data['entries'];
+    final ips = data['ips'];
+    if (entries is List) {
+      for (final item in entries) {
+        if (item is! Map) continue;
+        final cidr = item['cidr'];
+        if (cidr is String && cidr.isNotEmpty) {
+          final slot = item['slot'];
+          listed.add(Po0GgyListed(cidr: cidr, slot: slot is int ? slot : null));
+        }
+      }
+    } else if (ips is List) {
+      for (final ip in ips) {
+        if (ip is String && ip.isNotEmpty) {
+          listed.add(Po0GgyListed(cidr: ip));
+        }
+      }
+    }
+    final count = data['count'];
+    final limit = data['limit'];
+    return Po0GgyQuerySnapshot(
+      count: count is int ? count : listed.length,
+      limit: limit is int ? limit : 0,
+      listed: listed,
+    );
+  }
+
+  static Po0GgyWrite parseGgyWrite(int status, String body) {
+    final root = _parseGgyRoot(status, body);
+    final data = root['data'];
+    String? text(String name) {
+      final value = data is Map ? data[name] : null;
+      if (value == null) return null;
+      final text = value.toString();
+      return text.isEmpty ? null : text;
+    }
+
+    final action = text('action');
+    final settled = action == 'exists' || action == 'covered';
+    final cidr = text('cidr') ?? text('matched_cidr');
+    if (cidr == null && !settled) {
+      throw const FormatException('Unexpected ggy response');
+    }
+    final removed = text('removed_cidr');
+    final message = settled ? 'Already whitelisted' : 'Whitelisted';
+    return Po0GgyWrite(
+      cidr: cidr,
+      message: removed == null ? message : '$message (evicted $removed)',
+    );
+  }
+
+  static Po0TrafficUsage parseGgyTraffic(int status, String body) {
+    final root = _parseGgyRoot(status, body);
+    final data = root['data'];
+    if (data is! Map) {
+      throw const FormatException('Unexpected ggy traffic response');
+    }
+    double? gb(String name, String kb) {
+      final value = data[name];
+      if (value is num) return value.toDouble();
+      final transfer = data[kb];
+      return transfer is num ? transfer / 1048576 : null;
+    }
+
+    final unlimited = data['unlimited'];
+    return Po0TrafficUsage(
+      unlimited: unlimited == true || unlimited == 1,
+      usedGb: gb('used_gb', 'used_transfer'),
+      totalGb: gb('total_gb', 'total_transfer'),
+      remainingGb: gb('remaining_gb', 'remaining_transfer'),
+    );
   }
 
   Future<File> _storeFile() async {
@@ -191,7 +482,10 @@ class Po0WhitelistService extends ChangeNotifier {
         }
       }
     } catch (e) {
-      commonPrint.log('po0 whitelist load failed: $e', logLevel: LogLevel.warning);
+      commonPrint.log(
+        'po0 whitelist load failed: $e',
+        logLevel: LogLevel.warning,
+      );
     }
     notifyListeners();
   }
@@ -228,7 +522,22 @@ class Po0WhitelistService extends ChangeNotifier {
     if (parsed == null) {
       throw const FormatException('Invalid po0 token or ggy whitelist URL');
     }
-    if (_entries.any((e) => e.kind == parsed.kind && e.value == parsed.value)) {
+    final chosenSlot = switch (parsed.kind) {
+      Po0WhitelistKind.po0 => slot ?? parsed.slot,
+      Po0WhitelistKind.ggy => parsed.slot,
+      Po0WhitelistKind.ggyQuery || Po0WhitelistKind.ggyTraffic => null,
+    };
+    if (parsed.kind == Po0WhitelistKind.po0 &&
+        chosenSlot != null &&
+        (chosenSlot < 0 || chosenSlot > 4)) {
+      throw const FormatException('po0 slot must be between 0 and 4');
+    }
+    if (_entries.any(
+      (e) =>
+          e.kind == parsed.kind &&
+          e.value == parsed.value &&
+          e.base == parsed.base,
+    )) {
       throw const FormatException('Whitelist entry already exists');
     }
     _entries.add(
@@ -237,8 +546,9 @@ class Po0WhitelistService extends ChangeNotifier {
         name: name.trim(),
         value: parsed.value,
         kind: parsed.kind,
-        slot: parsed.kind == Po0WhitelistKind.po0 ? (slot ?? parsed.slot) : null,
+        slot: chosenSlot,
         intervalSecs: intervalSecs,
+        base: parsed.base,
       ),
     );
     await saveToDisk();
@@ -248,6 +558,7 @@ class Po0WhitelistService extends ChangeNotifier {
 
   Future<void> removeEntry(String id) async {
     _entries.removeWhere((e) => e.id == id);
+    _lastCidr.remove(id);
     await saveToDisk();
     notifyListeners();
   }
@@ -261,10 +572,31 @@ class Po0WhitelistService extends ChangeNotifier {
     });
   }
 
+  Po0WhitelistEntry? _pairedQuery(Po0WhitelistEntry entry) {
+    final scope = linkScope(entryBase(entry));
+    for (final candidate in _entries) {
+      if (candidate.kind == Po0WhitelistKind.ggyQuery &&
+          linkScope(entryBase(candidate)) == scope) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  bool _hasPairedWhitelist(Po0WhitelistEntry query) {
+    final scope = linkScope(entryBase(query));
+    return _entries.any(
+      (e) => e.kind == Po0WhitelistKind.ggy && linkScope(entryBase(e)) == scope,
+    );
+  }
+
   Future<void> _pollDue() async {
     if (_polling || !_enabled) return;
     final now = DateTime.now();
     final due = _entries.where((e) {
+      if (e.kind == Po0WhitelistKind.ggyQuery && _hasPairedWhitelist(e)) {
+        return false;
+      }
       final last = e.lastPolled;
       if (last == null) return true;
       return now.difference(last).inSeconds >= e.effectiveIntervalSecs;
@@ -379,22 +711,29 @@ class Po0WhitelistService extends ChangeNotifier {
     int status,
     String body,
   ) {
-    if (status == 403 && body.toLowerCase().contains('pinned to another slot')) {
+    if (status == 403 &&
+        body.toLowerCase().contains('pinned to another slot')) {
       final data = _tryJsonMap(body);
       final ip = data?['currentIp']?.toString();
       final msg =
-          (data?['message'] ?? data?['msg'] ?? data?['error'] ?? 'Pinned to another slot')
+          (data?['message'] ??
+                  data?['msg'] ??
+                  data?['error'] ??
+                  'Pinned to another slot')
               .toString();
       return (applied: true, disabled: false, ip: ip, message: msg);
     }
     final data = _tryJsonMap(body);
     if (data == null) {
-      throw HttpException('HTTP $status: ${body.substring(0, body.length > 120 ? 120 : body.length)}');
+      throw HttpException(
+        'HTTP $status: ${body.substring(0, body.length > 120 ? 120 : body.length)}',
+      );
     }
     final currentIp = data['currentIp']?.toString();
     if (status < 200 || status >= 300) {
       final msg =
-          (data['message'] ?? data['msg'] ?? data['error'] ?? 'HTTP $status').toString();
+          (data['message'] ?? data['msg'] ?? data['error'] ?? 'HTTP $status')
+              .toString();
       throw HttpException(msg);
     }
     final list = data['whitelist'];
@@ -402,7 +741,12 @@ class Po0WhitelistService extends ChangeNotifier {
       throw const FormatException('Unexpected po0 response');
     }
     if (data['enabled'] == false) {
-      return (applied: false, disabled: true, ip: currentIp, message: 'Disabled on server');
+      return (
+        applied: false,
+        disabled: true,
+        ip: currentIp,
+        message: 'Disabled on server',
+      );
     }
     final listed = list.any((item) {
       final ip = item is Map ? item['ip']?.toString() : item?.toString();
@@ -416,53 +760,92 @@ class Po0WhitelistService extends ChangeNotifier {
     );
   }
 
+  Future<void> _pollPo0(Po0WhitelistEntry entry) async {
+    final queryResp = await _callPo0(entry, add: false);
+    final parsed = _parsePo0(queryResp.status, queryResp.body);
+    if (parsed.applied || parsed.disabled) {
+      entry.ip = parsed.ip;
+      entry.message = parsed.message;
+      return;
+    }
+    final addResp = await _callPo0(entry, add: true);
+    final added = _parsePo0(addResp.status, addResp.body);
+    if (!added.applied && !added.disabled) {
+      throw const HttpException('po0 add succeeded but IP not in whitelist');
+    }
+    entry.ip = added.ip;
+    entry.message = added.message ?? 'Added';
+  }
+
+  Future<Po0GgyQuerySnapshot> _fetchGgyQuery(Po0WhitelistEntry query) async {
+    final resp = await _directRequest(
+      'GET',
+      Uri.parse(ggyUrl(entryBase(query), query.value, null)),
+      _ggyTimeout,
+    );
+    return parseGgyQuery(resp.status, resp.body);
+  }
+
+  Future<void> _pollGgy(Po0WhitelistEntry entry) async {
+    final query = _pairedQuery(entry);
+    final remembered = _lastCidr[entry.id];
+    if (query != null) {
+      try {
+        final snapshot = await _fetchGgyQuery(query);
+        query.ok = true;
+        query.message = snapshot.summary();
+        query.updatedAt = DateTime.now();
+        if (!needsWrite(entry.slot, remembered, snapshot.listed)) {
+          entry.ip = remembered;
+          entry.message = 'Whitelisted';
+          return;
+        }
+      } catch (e) {
+        query.ok = false;
+        query.message = e.toString().replaceAll(query.value, query.label);
+        query.updatedAt = DateTime.now();
+      }
+    }
+    final resp = await _directRequest(
+      'GET',
+      Uri.parse(ggyUrl(entryBase(entry), entry.value, entry.slot)),
+      _ggyTimeout,
+    );
+    final written = parseGgyWrite(resp.status, resp.body);
+    entry.ip = written.cidr;
+    entry.message = written.message;
+    if (written.cidr != null) _lastCidr[entry.id] = written.cidr!;
+  }
+
+  Future<void> _pollGgyQuery(Po0WhitelistEntry entry) async {
+    final snapshot = await _fetchGgyQuery(entry);
+    entry.message = snapshot.summary();
+  }
+
+  Future<void> _pollGgyTraffic(Po0WhitelistEntry entry) async {
+    final resp = await _directRequest(
+      'GET',
+      Uri.parse(ggyUrl(entryBase(entry), entry.value, null)),
+      _ggyTimeout,
+    );
+    entry.traffic = parseGgyTraffic(resp.status, resp.body);
+  }
+
   Future<void> _pollOne(Po0WhitelistEntry entry) async {
     entry.lastPolled = DateTime.now();
     try {
-      if (entry.kind == Po0WhitelistKind.po0) {
-        final queryResp = await _callPo0(entry, add: false);
-        final parsed = _parsePo0(queryResp.status, queryResp.body);
-        if (parsed.applied || parsed.disabled) {
-          entry.ok = true;
-          entry.ip = parsed.ip;
-          entry.message = parsed.message;
-          entry.updatedAt = DateTime.now();
-          return;
-        }
-        final addResp = await _callPo0(entry, add: true);
-        final added = _parsePo0(addResp.status, addResp.body);
-        entry.ok = added.applied || added.disabled;
-        entry.ip = added.ip;
-        entry.message = added.message ?? 'Added';
-        entry.updatedAt = DateTime.now();
-      } else {
-        final encoded = Uri.encodeComponent(entry.value);
-        final resp = await _directRequest(
-          'GET',
-          Uri.parse('$_ggyEndpoint?token=$encoded'),
-          const Duration(seconds: 10),
-        );
-        final root = _tryJsonMap(resp.body);
-        if (root == null) {
-          throw HttpException('HTTP ${resp.status}');
-        }
-        final data = root['data'] is Map ? root['data'] as Map : null;
-        final cidr = data?['cidr']?.toString() ?? '';
-        final apiStatus = (root['status'] ?? '200').toString();
-        if (resp.status < 200 ||
-            resp.status >= 300 ||
-            apiStatus != '200' ||
-            cidr.isEmpty) {
-          final msg = (root['msg'] ?? root['message'] ?? 'HTTP ${resp.status}').toString();
-          throw HttpException(msg);
-        }
-        final removed = data?['removed_cidr']?.toString() ?? '';
-        entry.ok = true;
-        entry.ip = cidr;
-        entry.message =
-            removed.isNotEmpty ? 'Whitelisted (evicted $removed)' : 'Whitelisted';
-        entry.updatedAt = DateTime.now();
+      switch (entry.kind) {
+        case Po0WhitelistKind.po0:
+          await _pollPo0(entry);
+        case Po0WhitelistKind.ggy:
+          await _pollGgy(entry);
+        case Po0WhitelistKind.ggyQuery:
+          await _pollGgyQuery(entry);
+        case Po0WhitelistKind.ggyTraffic:
+          await _pollGgyTraffic(entry);
       }
+      entry.ok = true;
+      entry.updatedAt = DateTime.now();
     } catch (e) {
       entry.ok = false;
       entry.message = e.toString().replaceAll(entry.value, entry.label);
@@ -474,7 +857,7 @@ class Po0WhitelistService extends ChangeNotifier {
     }
   }
 
-  Map<String, dynamic>? _tryJsonMap(String body) {
+  static Map<String, dynamic>? _tryJsonMap(String body) {
     try {
       final decoded = json.decode(body);
       return decoded is Map<String, dynamic> ? decoded : null;

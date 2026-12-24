@@ -207,6 +207,7 @@ class Po0NativeMigration {
               'value': parsed.value,
               'kind': parsed.kind.name,
               if (parsed.slot != null) 'slot': parsed.slot,
+              if (parsed.base != null) 'base': parsed.base,
               'intervalSecs': pollSeconds,
             });
           }

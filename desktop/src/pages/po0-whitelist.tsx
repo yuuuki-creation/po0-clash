@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   IconButton,
+  LinearProgress,
   List,
   ListItem,
   ListItemText,
@@ -23,8 +24,47 @@ import {
   pollPo0WhitelistNow,
   removePo0WhitelistEntry,
   setPo0WhitelistEnabled,
+  type TrafficUsage,
+  type WhitelistKind,
   type WhitelistSnapshot,
 } from '@/services/po0'
+
+const KIND_LABEL: Record<WhitelistKind, string> = {
+  po0: 'po0',
+  ggy: 'ggy whitelist',
+  ggyQuery: 'ggy query',
+  ggyTraffic: 'ggy traffic',
+}
+
+const formatGb = (value: number) => `${Number(value.toFixed(2))} GB`
+
+const TrafficLine = ({ traffic }: { traffic: TrafficUsage }) => {
+  const used = traffic.usedGb
+  if (traffic.unlimited) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        Traffic: unlimited{used != null ? ` (${formatGb(used)} used)` : ''}
+      </Typography>
+    )
+  }
+  const total = traffic.totalGb ?? 0
+  return (
+    <Stack spacing={0.5}>
+      <Typography variant="body2" color="text.secondary">
+        Traffic: {formatGb(used ?? 0)} / {formatGb(total)}
+        {traffic.remainingGb != null
+          ? ` (${formatGb(traffic.remainingGb)} left)`
+          : ''}
+      </Typography>
+      {total > 0 && (
+        <LinearProgress
+          variant="determinate"
+          value={Math.min(100, ((used ?? 0) / total) * 100)}
+        />
+      )}
+    </Stack>
+  )
+}
 
 const Po0WhitelistPage = () => {
   const [snapshot, setSnapshot] = useState<WhitelistSnapshot>({
@@ -136,7 +176,7 @@ const Po0WhitelistPage = () => {
               size="small"
               fullWidth
               label="Token or URL"
-              placeholder="pgnfw_... or https://www.guguyun.com/f/whitelist?token=..."
+              placeholder="pgnfw_... or a ggy whitelist / query / traffic link"
               value={value}
               onChange={(e) => setValue(e.target.value)}
             />
@@ -202,17 +242,26 @@ const Po0WhitelistPage = () => {
                           {entry.name || entry.label}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {entry.kind.toUpperCase()}
+                          {KIND_LABEL[entry.kind]}
                         </Typography>
                       </Box>
                     }
-                    secondary={[
-                      entry.label,
-                      entry.ip ? `IP: ${entry.ip}` : null,
-                      entry.message ?? null,
-                    ]
-                      .filter(Boolean)
-                      .join(' — ')}
+                    secondary={
+                      <Stack spacing={0.5}>
+                        <Typography variant="body2" color="text.secondary">
+                          {[
+                            entry.label,
+                            entry.ip ? `IP: ${entry.ip}` : null,
+                            entry.message ?? null,
+                          ]
+                            .filter(Boolean)
+                            .join(' — ')}
+                        </Typography>
+                        {entry.traffic && (
+                          <TrafficLine traffic={entry.traffic} />
+                        )}
+                      </Stack>
+                    }
                   />
                 </ListItem>
               ))}

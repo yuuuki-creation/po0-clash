@@ -1,6 +1,13 @@
 import { invoke } from '@tauri-apps/api/core'
 
-export type WhitelistKind = 'po0' | 'ggy'
+export type WhitelistKind = 'po0' | 'ggy' | 'ggyQuery' | 'ggyTraffic'
+
+export interface TrafficUsage {
+  unlimited: boolean
+  usedGb?: number | null
+  totalGb?: number | null
+  remainingGb?: number | null
+}
 
 export interface WhitelistEntryStatus {
   id: string
@@ -13,6 +20,7 @@ export interface WhitelistEntryStatus {
   ip?: string | null
   message?: string | null
   updatedAt?: number | null
+  traffic?: TrafficUsage | null
 }
 
 export interface WhitelistSnapshot {

@@ -21,6 +21,12 @@
        scripts-workflow/group_platforms.sh regroups, --check verifies
      HTML comments are stripped by the update dialog's sanitizer and hidden on
      GitHub, so they never reach users. -->
+## v9.0.0
+
+- 新增 ggy 加白链接支持固定槽位（`token@N`），钉住的网段不再被自动轮换挤掉
+- 新增 ggy 白名单查询链接：出口已在名单内时不再重复加白，并显示当前白名单与占用
+- 新增 ggy 流量查询链接：在加白列表中显示已用、总流量与剩余流量
+
 ## v2.6.0
 
 - **Mihomo 内核升级至 v1.19.35**
