@@ -82,11 +82,19 @@ jobs:
 
       - name: Collect desktop artifacts
         shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          TARGET: ${{ matrix.target }}
         run: |
           mkdir -p dist-desktop
-          find desktop/src-tauri/target/${{ matrix.target }}/release/bundle \
-            \( -name '*.exe' -o -name '*.exe.sig' -o -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.app.tar.gz.sig' \) \
+          bundle="desktop/target/$TARGET/release/bundle"
+          find "$bundle" -type f \( -name '*.exe' -o -name '*.exe.sig' -o -name '*.dmg' \) \
             -exec cp -v {} dist-desktop/ \;
+          if [[ "$TARGET" == *-apple-darwin ]]; then
+            arch="${TARGET%%-*}"
+            cp -v "$bundle/macos/po0-clash.app.tar.gz" "dist-desktop/po0-clash_${VERSION}_${arch}.app.tar.gz"
+            cp -v "$bundle/macos/po0-clash.app.tar.gz.sig" "dist-desktop/po0-clash_${VERSION}_${arch}.app.tar.gz.sig"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
