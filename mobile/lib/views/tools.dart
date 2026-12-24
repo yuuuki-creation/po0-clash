@@ -161,7 +161,7 @@ class _Po0WhitelistItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.network),
+      leading: const GlyphIcon(AppGlyphs.dns),
       title: const Text('po0 / ggy Whitelist'),
       widget: const Po0WhitelistView(),
     );

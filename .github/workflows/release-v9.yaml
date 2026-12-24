@@ -39,10 +39,10 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             config: src-tauri/tauri.windows.conf.json
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
             config: src-tauri/tauri.macos.conf.json
-          - os: macos-13
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             config: src-tauri/tauri.macos.conf.json
     runs-on: ${{ matrix.os }}

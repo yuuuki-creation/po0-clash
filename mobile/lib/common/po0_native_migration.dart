@@ -129,6 +129,7 @@ class Po0NativeMigration {
             label: name.isEmpty ? 'Profile $assignedId' : name,
             url: isRemote ? url : '',
             lastUpdateDate: DateTime.now(),
+            autoUpdateDuration: defaultUpdateDuration,
           ),
         );
         if (id == currentNativeId) {
@@ -254,6 +255,8 @@ proxy-providers:
 proxy-groups:
   - name: PROXY
     type: select
+    proxies:
+      - DIRECT
     use:
       - po0-nodes
 rules:

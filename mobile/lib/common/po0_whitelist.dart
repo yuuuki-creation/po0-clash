@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -369,7 +370,9 @@ class Po0WhitelistService extends ChangeNotifier {
         lastErr = e;
       }
     }
-    throw lastErr ?? const HttpException('po0 API unreachable');
+    if (lastErr is Exception) throw lastErr;
+    if (lastErr is Error) throw lastErr;
+    throw HttpException(lastErr?.toString() ?? 'po0 API unreachable');
   }
 
   ({bool applied, bool disabled, String? ip, String? message}) _parsePo0(

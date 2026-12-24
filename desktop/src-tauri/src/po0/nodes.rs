@@ -48,6 +48,8 @@ proxy-providers:
 proxy-groups:
   - name: PROXY
     type: select
+    proxies:
+      - DIRECT
     use:
       - po0-nodes
 rules:

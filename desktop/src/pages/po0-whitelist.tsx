@@ -111,7 +111,7 @@ const Po0WhitelistPage = () => {
     <BasePage
       title="Whitelist"
       header={
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Switch
             checked={snapshot.enabled}
             disabled={busy}
