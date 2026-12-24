@@ -179,6 +179,19 @@ jobs:
           cd all-artifacts
           sha256sum * > "po0-clash-${VERSION}-SHA256SUMS"
 
+      - name: Render release notes
+        shell: bash
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          render() {
+            sed -e "s|@HEADLINE@|$1|" -e "s|@TAG@|$TAG|g" -e "s|@VERSION@|$VERSION|g" \
+              docs/release-notes-v9.md > "$2"
+          }
+          render "Unified desktop (Clash Verge Rev base) + Android (FlClash base) release." notes.md
+          render "Mirror release for 7.x-8.x in-app update detection. Same builds as ${TAG}." notes-mirror.md
+
       - name: Publish primary release (Latest — notifies 6.x and 9.x+)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -187,11 +200,11 @@ jobs:
           VERSION="${{ needs.meta.outputs.version }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" all-artifacts/* --clobber
-            gh release edit "$TAG" --latest
+            gh release edit "$TAG" --notes-file notes.md --latest
           else
             gh release create "$TAG" all-artifacts/* \
               --title "po0-clash ${VERSION}" \
-              --notes "Unified desktop (Clash Verge Rev base) + Android (FlClash base) release." \
+              --notes-file notes.md \
               --latest
           fi
 
@@ -204,10 +217,11 @@ jobs:
           VERSION="${{ needs.meta.outputs.version }}"
           if gh release view "$NATIVE_TAG" >/dev/null 2>&1; then
             gh release upload "$NATIVE_TAG" all-artifacts/* --clobber
+            gh release edit "$NATIVE_TAG" --notes-file notes-mirror.md
           else
             gh release create "$NATIVE_TAG" all-artifacts/* \
               --title "po0-clash ${VERSION}" \
-              --notes "Mirror release for 7.x-8.x in-app update detection. Same builds as ${TAG}." \
+              --notes-file notes-mirror.md \
               --latest=false
           fi
 
