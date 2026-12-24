@@ -285,7 +285,7 @@ async fn sync_profile_and_reload(select_manual: bool) -> Result<()> {
 
     announce(Refresh::Profiles);
     if is_active {
-        let _ = CoreManager::global().update_config().await;
+        let _ = CoreManager::global().update_config_forced().await;
     }
     Ok(())
 }

@@ -64,7 +64,7 @@ class Po0NativeMigration {
     await profilesDir.create(recursive: true);
     final nativeProfilesDir = Directory(p.join(coreDir.path, 'profiles'));
 
-    final existingProfiles = await database.profilesDao.getAll();
+    final existingProfiles = await database.profilesDao.query().get();
     var nextId = existingProfiles.isEmpty
         ? 1
         : existingProfiles.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1;
